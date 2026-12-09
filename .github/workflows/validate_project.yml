@@ -1,0 +1,31 @@
+name: Validate project
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Check Python syntax
+        run: python -m py_compile download_monthly_portfolios.py build_consolidated_holdings_workbook.py build_daily_eod_market_data.py stocks-to-read-ui/generate_portfolio_movement_data.py
+
+      - name: Check JavaScript syntax
+        run: node --check stocks-to-read-ui/portfolio_movement_screener.js
+

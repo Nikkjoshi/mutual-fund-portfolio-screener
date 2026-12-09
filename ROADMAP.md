@@ -1,0 +1,23 @@
+# Product roadmap
+
+## P0 — Publish and use the POC
+
+- Keep source history in GitHub.
+- Host `stocks-to-read-ui/` as a public static website.
+- Use `main` as the production branch; review changes on branches first.
+- Keep raw AMC downloads, generated workbooks, and raw exchange files out of Git.
+
+## P1 — Improve reliability
+
+- Add a coded completeness gate so an incomplete month cannot be published.
+- Record inconsistencies as GitHub Issues with the affected scheme, month, expected result, and evidence.
+- Add end-to-end tests using representative source workbooks.
+- Publish methodology, coverage, and data freshness clearly in the website.
+
+## P2 — Automate and scale
+
+- Schedule daily EOD market-data refreshes.
+- Schedule monthly portfolio discovery and publication checks.
+- Split AMC connectors, scheme configuration, normalized holdings, and presentation outputs.
+- Move the canonical holdings layer to a versioned dataset or database before covering many categories.
+

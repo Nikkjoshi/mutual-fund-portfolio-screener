@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+downloads/
+.DS_Store
+.vercel/
+.env
+.env.*
+!.env.example
+outputs/
+market-data/raw/

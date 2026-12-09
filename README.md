@@ -1,0 +1,164 @@
+# Mutual Fund Portfolio Movement Screener
+
+Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of every important file, what it reads, and what it creates. Future coding agents should read [AGENTS.md](AGENTS.md) first.
+
+## File map
+
+| File | Plain-language purpose |
+| --- | --- |
+| `download_monthly_portfolios.py` | Downloads original monthly portfolio files from AMCs. |
+| `build_consolidated_holdings_workbook.py` | Combines supported schemes and months into one holdings workbook. |
+| `stocks-to-read-ui/generate_portfolio_movement_data.py` | Converts that workbook into movement data for the website. |
+| `build_daily_eod_market_data.py` | Builds daily NSE/BSE prices, LTP, and market capitalisation. |
+| `stocks-to-read-ui/index.html` | Opens the screener website. |
+
+The website loads the monthly portfolio-movement dataset and the daily EOD market dataset, joining them by ISIN.
+
+## Publish the website
+
+The website is a static application. The recommended release path is:
+
+1. Push this repository to GitHub using `main` as the production branch.
+2. Import the GitHub repository into Vercel.
+3. Set the Vercel **Root Directory** to `stocks-to-read-ui`.
+4. Select **Other** as the framework and leave the build command empty.
+5. Deploy. Every later push to `main` becomes a production release; branches receive preview deployments.
+
+Raw AMC downloads, generated Excel outputs, and raw exchange files are intentionally excluded from Git. The generated website datasets remain tracked because the static website needs them.
+
+See [ROADMAP.md](ROADMAP.md) for the P0, reliability, and automation phases.
+
+## Download monthly portfolios
+
+This is milestone 1 of the screener: fetch each AMC's original monthly Excel
+portfolio disclosure and record exactly where it came from. It tracks:
+
+- Invesco India Smallcap Fund
+- ITI Small Cap Fund
+- Bandhan Small Cap Fund
+- TRUSTMF Small Cap Fund
+- Helios Small Cap Fund
+- Abakkus Small Cap Fund
+- Carnelian Small Cap Fund
+
+## Run it
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 download_monthly_portfolios.py --month 2026-11
+```
+
+If `--month` is omitted, the previous calendar month is used. To run one
+adapter while debugging:
+
+```bash
+python3 download_monthly_portfolios.py --month 2026-10 --fund invesco
+python3 download_monthly_portfolios.py --month 2026-11 --fund carnelian
+python3 download_monthly_portfolios.py --month 2026-11 --dry-run
+```
+
+Files are preserved unchanged under `downloads/YYYY-MM/<fund>/`. Every run
+writes `downloads/YYYY-MM/manifest.json` with the source page, final download
+URL, local path, byte count, SHA-256 checksum, and an overall run summary.
+Dry runs write `manifest.dry-run.json`, so they cannot replace the audit
+manifest from a real download.
+
+The terminal reports each fund immediately as it is checked. At the end it
+prints one of these overall results:
+
+- `COMPLETE`: every selected portfolio was downloaded successfully.
+- `PARTIAL`: some files succeeded, but one or more are pending or need attention.
+- `FAILED`: no files succeeded and at least one source produced an error.
+
+For a scheduled job that must return a non-zero exit code when a website or
+adapter breaks, add `--strict`:
+
+```bash
+python3 download_monthly_portfolios.py --month 2026-11 --strict
+```
+
+## Status meanings
+
+- `downloaded`: a real Excel file was downloaded and its signature validated.
+- `not_published`: the official source is healthy, but that scheme/month is absent.
+- `source_error`: the source changed, rejected the request, or returned a non-Excel file.
+
+These distinctions matter for a monthly job: a disclosure that is not due yet
+should not look like a broken scraper, and a broken scraper must never look like
+"no portfolio changes".
+
+Bandhan is intentionally matched at the **Small Cap scheme** level. Its generic
+Portfolio Summary page sometimes shows a newer debt workbook, which is not a
+valid substitute. Bandhan currently publishes the scheme post in a public CMS
+but hides the workbook attachment behind an encrypted browser service. If the
+scheme post exists but the attachment cannot be resolved, the adapter reports
+`source_error` rather than downloading the wrong workbook.
+
+## Next milestone
+
+The downloaded workbooks are the immutable input layer. The next layer should
+normalize scheme sheets and compare two adjacent months by ISIN to produce:
+
+1. new scrip additions,
+2. quantity increases, and
+3. quantity reductions/exits.
+
+ISIN should be the primary key; company names are not stable enough by themselves.
+
+## Build the consolidated holdings workbook
+
+After downloading at least two months, build the operational workbook with:
+
+```bash
+python3 build_consolidated_holdings_workbook.py --months 2026-09 2026-10
+```
+
+The workbook contains one checking sheet for each fund with comparable source
+data: `Invesco`, `ITI`, `TRUSTMF`, `Helios`, and `Abakkus`. Each sheet lists the
+security name, current ISIN, industry, and raw monthly quantities. A zero
+holding displays as a dash. The workbook does not contain previous-ISIN notes,
+review notes, quantity-change calculations, or change-type classifications;
+those belong in the later screening layer. Bandhan and Carnelian are excluded
+until comparable monthly source files are available.
+
+The builder reads the original files without editing them. Same-name securities
+whose ISIN changes are retained as one row and flagged for corporate-action
+review instead of being silently classified as an exit plus a new purchase.
+
+## Generate website movement data
+
+```bash
+python3 stocks-to-read-ui/generate_portfolio_movement_data.py \
+  outputs/small_cap_holdings.xlsx \
+  stocks-to-read-ui/portfolio_movement_data.js
+```
+
+## Build daily EOD market data
+
+Daily price and market-cap data has a separate lifecycle from the monthly
+portfolio comparisons. Generate it after the exchanges have published their
+end-of-day files:
+
+```bash
+python3 build_daily_eod_market_data.py
+```
+
+The generator reads the current ISIN universe from
+`stocks-to-read-ui/portfolio_movement_data.js`, uses NSE prices first and BSE prices only when an
+ISIN has no NSE quote, and calculates full market capitalisation using issued
+shares from the NSE/BSE interoperability security master. It writes:
+
+- `stocks-to-read-ui/daily_eod_market_data.js`: the atomic daily UI payload;
+- `market-data/manifest.json`: coverage, unmatched ISINs, and source hashes;
+- `market-data/raw/YYYY-MM-DD/`: unchanged official source files.
+
+The latest complete trading day is selected automatically, including across
+weekends and exchange holidays. To reproduce a historical run:
+
+```bash
+python3 build_daily_eod_market_data.py --date 2026-12-08 --lookback-days 0
+```
+
+`ltp` is the exchange's final `LastPric` value. Market cap uses `ClsPric`, the
+official closing price. A failed or incomplete download exits non-zero without
+replacing the last good `daily_eod_market_data.js` snapshot.
