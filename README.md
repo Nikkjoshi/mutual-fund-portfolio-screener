@@ -9,20 +9,23 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 | `download_monthly_portfolios.py` | Downloads original monthly portfolio files from AMCs. |
 | `build_consolidated_holdings_workbook.py` | Combines supported schemes and months into one holdings workbook. |
 | `stocks-to-read-ui/generate_portfolio_movement_data.py` | Converts that workbook into movement data for the website. |
+| `stocks-to-read-ui/generate_scheme_holdings_data.py` | Converts the workbook into scheme-by-scheme holdings history for the website. |
 | `build_daily_eod_market_data.py` | Builds daily NSE/BSE prices, LTP, and market capitalisation. |
 | `stocks-to-read-ui/index.html` | Opens the screener website. |
+| `wrangler.jsonc` | Tells Cloudflare which static website folder to publish. |
 
 The website loads the monthly portfolio-movement dataset and the daily EOD market dataset, joining them by ISIN.
 
 ## Publish the website
 
-The website is a static application. The recommended release path is:
+The website is a static application. Its production release path is:
 
 1. Push this repository to GitHub using `main` as the production branch.
-2. Import the GitHub repository into Vercel.
-3. Set the Vercel **Root Directory** to `stocks-to-read-ui`.
-4. Select **Other** as the framework and leave the build command empty.
-5. Deploy. Every later push to `main` becomes a production release; branches receive preview deployments.
+2. Cloudflare's connected GitHub build starts automatically.
+3. Cloudflare reads `wrangler.jsonc` and publishes the contents of `stocks-to-read-ui`.
+4. Every later push to `main` becomes a new production release.
+
+For a manual Cloudflare deployment, run `npx wrangler deploy` from the repository root.
 
 Raw AMC downloads, generated Excel outputs, and raw exchange files are intentionally excluded from Git. The generated website datasets remain tracked because the static website needs them.
 
@@ -113,13 +116,14 @@ After downloading at least two months, build the operational workbook with:
 python3 build_consolidated_holdings_workbook.py --months 2026-09 2026-10
 ```
 
-The workbook contains one checking sheet for each fund with comparable source
-data: `Invesco`, `ITI`, `TRUSTMF`, `Helios`, and `Abakkus`. Each sheet lists the
+The workbook contains one checking sheet for each supported fund:
+`Invesco`, `ITI`, `TRUSTMF`, `Helios`, `Abakkus`, and `Carnelian`. Each sheet lists the
 security name, current ISIN, industry, and raw monthly quantities. A zero
-holding displays as a dash. The workbook does not contain previous-ISIN notes,
+holding displays as a dash. Months before a scheme launched remain blank and
+are not treated as zero holdings. The workbook does not contain previous-ISIN notes,
 review notes, quantity-change calculations, or change-type classifications;
-those belong in the later screening layer. Bandhan and Carnelian are excluded
-until comparable monthly source files are available.
+those belong in the later screening layer. Bandhan remains excluded until its
+encrypted workbook attachment can be resolved reliably.
 
 The builder reads the original files without editing them. Same-name securities
 whose ISIN changes are retained as one row and flagged for corporate-action

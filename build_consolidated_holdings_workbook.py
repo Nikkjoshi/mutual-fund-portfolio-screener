@@ -36,6 +36,7 @@ class Scheme:
     folder: str
     sheet: str | None
     percent_scale: float = 1.0
+    launch_month: str | None = None
 
 
 SCHEMES = [
@@ -45,7 +46,7 @@ SCHEMES = [
     Scheme("trust", "TRUSTMF Small Cap Fund", "trust", "TMFSCAP"),
     Scheme("helios", "Helios Small Cap Fund", "helios", "HSCF", 0.01),
     Scheme("abakkus", "Abakkus Small Cap Fund", "abakkus", "ABASC", 0.01),
-    Scheme("carnelian", "Carnelian Small Cap Fund", "carnelian", None),
+    Scheme("carnelian", "Carnelian Small Cap Fund", "carnelian", "Sheet1", 1.0, "2026-11"),
 ]
 
 ISIN_RE = re.compile(r"IN[A-Z0-9]{10}")
@@ -292,6 +293,32 @@ def extract_months(
     return records, coverage
 
 
+def validate_supported_coverage(
+    coverage: list[dict[str, Any]], months: list[str]
+) -> None:
+    """Refuse to publish when an active, supported scheme-month is incomplete."""
+    entries = {
+        (entry["scheme_key"], entry["month"]): entry
+        for entry in coverage
+    }
+    issues: list[str] = []
+    for scheme in SCHEMES:
+        if not scheme.sheet:
+            continue
+        for month in months:
+            if scheme.launch_month and month < scheme.launch_month:
+                continue
+            entry = entries.get((scheme.key, month))
+            if not entry or entry["parse_status"] != "Parsed":
+                detail = entry["detail"] if entry else "coverage entry is missing"
+                issues.append(f"{scheme.display_name} {month}: {detail}")
+    if issues:
+        raise RuntimeError(
+            "cannot publish an incomplete holdings workbook:\n- "
+            + "\n- ".join(issues)
+        )
+
+
 def classify(previous: float, current: float, review: str) -> str:
     if review:
         return "Corporate action review"
@@ -387,7 +414,13 @@ def build_model(
                 "previous_isin": previous_isin,
                 "industry": (current_record or latest_record)["industry"],
                 "quantities": {
-                    month: float(entity_records[month]["quantity"]) if month in entity_records else 0
+                    month: (
+                        None
+                        if scheme.launch_month and month < scheme.launch_month
+                        else float(entity_records[month]["quantity"])
+                        if month in entity_records
+                        else 0
+                    )
                     for month in months
                 },
                 "quantity_change": current_qty - previous_qty,
@@ -406,8 +439,8 @@ def build_model(
             {
                 "scheme_key": scheme.key,
                 "scheme": scheme.display_name,
-                "previous_holdings": sum(item["quantities"].get(previous_month, 0) > 0 for item in scheme_rows) if previous_month else 0,
-                "current_holdings": sum(item["quantities"].get(current_month, 0) > 0 for item in scheme_rows),
+                "previous_holdings": sum((item["quantities"].get(previous_month) or 0) > 0 for item in scheme_rows) if previous_month else 0,
+                "current_holdings": sum((item["quantities"].get(current_month) or 0) > 0 for item in scheme_rows),
                 "new": counts["New"],
                 "increased": counts["Increased"],
                 "reduced": counts["Reduced"],
@@ -466,6 +499,7 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="small-cap-holdings-") as folder:
         temp_dir = Path(folder)
         records, coverage = extract_months(args.downloads, months, temp_dir)
+        validate_supported_coverage(coverage, months)
         model = build_model(records, coverage, months)
         data_path = temp_dir / "holdings.json"
         data_path.write_text(json.dumps(model, indent=2), encoding="utf-8")

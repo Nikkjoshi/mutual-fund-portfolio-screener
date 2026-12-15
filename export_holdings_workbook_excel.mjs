@@ -18,6 +18,7 @@ const funds = [
   { key: "trust", tab: "TRUSTMF", title: "TRUSTMF Small Cap Fund" },
   { key: "helios", tab: "Helios", title: "Helios Small Cap Fund" },
   { key: "abakkus", tab: "Abakkus", title: "Abakkus Small Cap Fund" },
+  { key: "carnelian", tab: "Carnelian", title: "Carnelian Small Cap Fund" },
 ];
 
 const darkBlue = "#17365D";
@@ -70,7 +71,7 @@ for (const fund of funds) {
   sheet.getRange("A2").values = [[fund.title]];
   sheet.getRange("A2").format.font = { name: bodyFont, size: 14, bold: true, color: darkBlue };
   sheet.getRange("A3").values = [[
-    "Raw monthly equity quantities from the original portfolio disclosures. A dash means the fund did not hold that security in the month.",
+    "Raw monthly equity quantities from the original portfolio disclosures. A dash means no holding in a published month; a blank means the scheme was not active.",
   ]];
   sheet.getRange("A3").format.font = { name: bodyFont, size: 10, italic: true, color: "#595959" };
 
@@ -82,7 +83,7 @@ for (const fund of funds) {
     item.security,
     item.isin,
     item.industry,
-    ...data.months.map((month) => item.quantities[month] || 0),
+    ...data.months.map((month) => item.quantities[month] ?? null),
   ]);
 
   if (rows.length) {

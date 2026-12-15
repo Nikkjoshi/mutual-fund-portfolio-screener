@@ -1,0 +1,7 @@
+{
+  "name": "mutual-fund-portfolio-screener",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": "./stocks-to-read-ui"
+  }
+}

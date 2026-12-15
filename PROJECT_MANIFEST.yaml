@@ -20,7 +20,7 @@ pipeline:
     name: Build consolidated holdings workbook
     file: build_consolidated_holdings_workbook.py
     input: Complete monthly download folders
-    output: Consolidated Excel workbook with one sheet per supported scheme
+    output: Consolidated Excel workbook with six supported scheme sheets; pre-launch months remain blank
     helper: export_holdings_workbook_excel.mjs
 
   - step: 3
@@ -30,16 +30,22 @@ pipeline:
     output: stocks-to-read-ui/portfolio_movement_data.js
 
   - step: 4
+    name: Generate scheme holdings data
+    file: stocks-to-read-ui/generate_scheme_holdings_data.py
+    input: Consolidated holdings workbook
+    output: stocks-to-read-ui/scheme_holdings_data.json and stocks-to-read-ui/scheme_holdings_data.js local-file fallback
+
+  - step: 5
     name: Build daily EOD market data
     file: build_daily_eod_market_data.py
     input: Portfolio movement ISINs and official NSE/BSE files
     output: stocks-to-read-ui/daily_eod_market_data.js and market-data audit files
     status: Loaded by the website and joined to portfolio movements by ISIN
 
-  - step: 5
+  - step: 6
     name: Display the screener website
     file: stocks-to-read-ui/index.html
-    input: stocks-to-read-ui/portfolio_movement_data.js and stocks-to-read-ui/daily_eod_market_data.js
+    input: Portfolio movement, scheme holdings, and daily EOD market datasets under stocks-to-read-ui/
     output: Searchable and filterable browser interface
     behavior: stocks-to-read-ui/portfolio_movement_screener.js
     design: stocks-to-read-ui/portfolio_movement_screener.css
@@ -53,7 +59,9 @@ important_rules:
 
 delivery:
   source_control: GitHub repository with main as the production branch
-  hosting: Vercel with stocks-to-read-ui configured as the project root directory
+  hosting: Cloudflare Workers serves the static files under stocks-to-read-ui
+  hosting_config: wrangler.jsonc
+  release_trigger: Every push to GitHub main starts the connected Cloudflare production deployment
   validation: .github/workflows/validate_project.yml
   roadmap: ROADMAP.md
 

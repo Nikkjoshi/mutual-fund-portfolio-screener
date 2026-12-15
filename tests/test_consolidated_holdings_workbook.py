@@ -44,6 +44,33 @@ class ConsolidatedTests(unittest.TestCase):
         self.assertEqual(row["previous_isin"], "INE0B9K01025")
         self.assertEqual(len([item for item in model["matrix"] if item["scheme_key"] == "invesco"]), 1)
 
+    def test_carnelian_prelaunch_month_is_not_zero(self):
+        records = [
+            {
+                "month": "2026-11", "scheme_key": "carnelian", "scheme": "Carnelian Small Cap Fund",
+                "security": "Biocon Limited", "isin": "INE376G01013", "industry": "Pharmaceuticals & Biotechnology",
+                "quantity": 100, "source_row": 10,
+            },
+        ]
+        model = bc.build_model(records, [], ["2026-10", "2026-11"])
+        row = next(item for item in model["matrix"] if item["scheme_key"] == "carnelian")
+        self.assertIsNone(row["quantities"]["2026-10"])
+        self.assertEqual(row["quantities"]["2026-11"], 100)
+
+    def test_incomplete_supported_month_is_rejected(self):
+        coverage = [
+            {
+                "scheme_key": scheme.key,
+                "month": "2026-11",
+                "parse_status": "Parsed" if scheme.key != "iti" else "Source error",
+                "detail": "source failed" if scheme.key == "iti" else "",
+            }
+            for scheme in bc.SCHEMES
+            if scheme.sheet
+        ]
+        with self.assertRaisesRegex(RuntimeError, "ITI Small Cap Fund 2026-11"):
+            bc.validate_supported_coverage(coverage, ["2026-11"])
+
 
 if __name__ == "__main__":
     unittest.main()
