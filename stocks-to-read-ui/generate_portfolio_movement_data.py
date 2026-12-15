@@ -53,16 +53,36 @@ def build_dataset(workbook_path: Path) -> dict[str, Any]:
     common_months = sorted(
         set.intersection(*(set(indexes) for indexes in month_indexes.values()))
     )
+    scheme_month_available: dict[str, dict[str, bool]] = {}
+    scheme_display_names: dict[str, str] = {}
+    for scheme in schemes:
+        rows = list(workbook[scheme].iter_rows(min_row=6, values_only=True))
+        scheme_display_names[scheme] = str(workbook[scheme].cell(2, 1).value or scheme).strip()
+        scheme_month_available[scheme] = {
+            month: any(
+                isinstance(row[index], (int, float))
+                for row in rows
+                if index < len(row)
+            )
+            for month, index in month_indexes[scheme].items()
+        }
     comparison_months = [
         current for current in common_months if previous_month(current) in common_months
     ]
     datasets: dict[str, list[dict[str, Any]]] = {}
+    comparison_schemes: dict[str, list[str]] = {}
 
     for current in comparison_months:
         previous = previous_month(current)
         securities: dict[str, dict[str, Any]] = {}
+        comparison_schemes[current] = [
+            scheme
+            for scheme in schemes
+            if scheme_month_available[scheme].get(previous)
+            and scheme_month_available[scheme].get(current)
+        ]
 
-        for scheme in schemes:
+        for scheme in comparison_schemes[current]:
             sheet = workbook[scheme]
             previous_index = month_indexes[scheme][previous]
             current_index = month_indexes[scheme][current]
@@ -126,6 +146,18 @@ def build_dataset(workbook_path: Path) -> dict[str, Any]:
     return {
         "source": workbook_path.name,
         "schemes": schemes,
+        "schemeCoverage": {
+            scheme: {
+                "displayName": scheme_display_names[scheme],
+                "availableMonths": [
+                    month
+                    for month in sorted(scheme_month_available[scheme])
+                    if scheme_month_available[scheme][month]
+                ],
+            }
+            for scheme in schemes
+        },
+        "comparisonSchemes": comparison_schemes,
         "months": list(reversed(comparison_months)),
         "data": datasets,
     }
