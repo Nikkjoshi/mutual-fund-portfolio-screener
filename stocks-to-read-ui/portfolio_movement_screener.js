@@ -111,6 +111,12 @@ function formatCompactQuantity(value) {
   return `${sign}${quantityFormatter.format(absoluteValue)}`;
 }
 
+function formatCompactHolding(value) {
+  if (value >= 10000000) return `${compactQuantityFormatter.format(value / 10000000)} crore`;
+  if (value >= 100000) return `${compactQuantityFormatter.format(value / 100000)} lakh`;
+  return quantityFormatter.format(value);
+}
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -507,6 +513,59 @@ function filteredHoldings() {
   });
 }
 
+function makeHoldingTrendBars(holding, scheme) {
+  const latestMonth = scheme.availableMonths.at(-1);
+  const previousMonth = previousMonthKey(latestMonth);
+  const trendMonths = [previousMonthKey(previousMonth), previousMonth, latestMonth];
+  const trend = trendMonths.map((month) => {
+    const value = scheme.availableMonths.includes(month) ? holding.quantities[month] : null;
+    return { month, value: Number.isFinite(value) ? value : null };
+  });
+  const availableValues = trend.map((item) => item.value).filter(Number.isFinite);
+  const maxValue = Math.max(1, ...availableValues);
+  const baseline = 24;
+  const barWidth = 17;
+  const barCenters = [18, 56, 94];
+  const tooltipCenters = [23, 56, 89];
+  const trendDescription = trend.map(({ month, value }) => {
+    const label = monthOnlyFormatter.format(monthDate(month));
+    return `${label}: ${Number.isFinite(value) ? `${quantityFormatter.format(value)} shares held` : "unavailable"}`;
+  }).join("; ");
+  const bars = trend.map(({ month, value }, index) => {
+    const monthLabel = monthOnlyFormatter.format(monthDate(month));
+    const shortMonthLabel = monthLabel.slice(0, 3);
+    const x = barCenters[index] - (barWidth / 2);
+    const isAvailable = Number.isFinite(value);
+    const height = !isAvailable ? 4 : value === 0 ? 2 : Math.max(3, (value / maxValue) * 18);
+    const y = !isAvailable ? baseline - 2 : baseline - height;
+    const valueLabel = isAvailable ? `${quantityFormatter.format(value)} shares held` : "unavailable";
+    const compactValueLabel = isAvailable ? formatCompactHolding(value) : "Unavailable";
+    const accessibleLabel = `${monthLabel}: ${valueLabel}`;
+    const tooltipCenter = tooltipCenters[index];
+
+    return `
+      <g class="trend-bar-group" tabindex="0" role="img" aria-label="${escapeHtml(accessibleLabel)}">
+        <title>${escapeHtml(accessibleLabel)}</title>
+        <rect class="holding-trend-bar ${isAvailable ? "available" : "unavailable"}" x="${x}" y="${y}" width="${barWidth}" height="${height}" rx="2"></rect>
+        <g class="trend-value-tooltip" aria-hidden="true">
+          <rect x="${tooltipCenter - 23}" y="0.5" width="46" height="14" rx="3"></rect>
+          <text x="${tooltipCenter}" y="10">${escapeHtml(compactValueLabel)}</text>
+        </g>
+        <text class="trend-month-label" x="${barCenters[index]}" y="40">${escapeHtml(shortMonthLabel)}</text>
+      </g>
+    `;
+  }).join("");
+
+  return `
+    <div class="holding-trend-chart">
+      <svg viewBox="0 0 112 44" role="img" aria-label="Month-end quantity held, oldest to newest. ${escapeHtml(trendDescription)}">
+        <line class="holding-trend-baseline" x1="5" y1="24" x2="107" y2="24"></line>
+        ${bars}
+      </svg>
+    </div>
+  `;
+}
+
 function renderHoldings() {
   const scheme = holdingsForSelectedScheme();
   if (!scheme) return;
@@ -524,6 +583,7 @@ function renderHoldings() {
       <th scope="col">Stock name</th>
       <th scope="col">Ticker</th>
       <th scope="col">Industry</th>
+      <th scope="col" class="holding-trend-column" title="Month-end quantity held, oldest to newest">3-month holdings</th>
       ${displayMonths.map((month) => `<th scope="col" class="quantity-column${month === selectedMonth ? " selected-month" : ""}">${monthFormatter.format(monthDate(month))}</th>`).join("")}
     </tr>
   `;
@@ -533,6 +593,7 @@ function renderHoldings() {
         <td><div class="stock-name">${escapeHtml(holding.name)}</div></td>
         <td><span class="ticker-value${tickerFor(holding.isin) ? "" : " unavailable"}">${escapeHtml(tickerFor(holding.isin) || "—")}</span></td>
         <td>${escapeHtml(holding.industry)}</td>
+        <td class="holding-trend-cell">${makeHoldingTrendBars(holding, scheme)}</td>
         ${displayMonths.map((month) => {
           const quantity = holding.quantities[month];
           const unavailable = !scheme.availableMonths.includes(month) || quantity === null;
@@ -540,7 +601,7 @@ function renderHoldings() {
         }).join("")}
       </tr>
     `).join("")
-    : `<tr class="empty-state"><td colspan="${3 + holdingsData.months.length}"><strong>No matching holdings</strong>Try another stock, ticker or industry.</td></tr>`;
+    : `<tr class="empty-state"><td colspan="${4 + holdingsData.months.length}"><strong>No matching holdings</strong>Try another stock, ticker or industry.</td></tr>`;
 }
 
 async function loadHoldingsData() {
