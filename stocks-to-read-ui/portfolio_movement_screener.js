@@ -59,6 +59,10 @@ const quantityFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
 });
 
+const compactQuantityFormatter = new Intl.NumberFormat("en-IN", {
+  maximumFractionDigits: 1,
+});
+
 const priceFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -96,6 +100,15 @@ function monthDate(monthKey) {
 function formatSignedQuantity(value) {
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
   return `${sign}${quantityFormatter.format(Math.abs(value))}`;
+}
+
+function formatCompactQuantity(value) {
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  const absoluteValue = Math.abs(value);
+
+  if (absoluteValue >= 10000000) return `${sign}${compactQuantityFormatter.format(absoluteValue / 10000000)} crore`;
+  if (absoluteValue >= 100000) return `${sign}${compactQuantityFormatter.format(absoluteValue / 100000)} lakh`;
+  return `${sign}${quantityFormatter.format(absoluteValue)}`;
 }
 
 function escapeHtml(value) {
@@ -219,6 +232,75 @@ function renderSchemeCoverage() {
   }).join("");
 }
 
+function movementTrend(stock) {
+  const previousMonth = previousMonthKey(monthSelect.value);
+  const trendMonths = [previousMonthKey(previousMonth), previousMonth, monthSelect.value];
+  const selectedScheme = schemeFilter.value;
+
+  return trendMonths.map((month) => {
+    if (!screener.data[month]) return { month, value: null };
+    const monthSchemes = screener.comparisonSchemes?.[month] || screener.schemes;
+    if (selectedScheme !== "all" && !monthSchemes.includes(selectedScheme)) {
+      return { month, value: null };
+    }
+
+    const monthlyStock = screener.data[month]?.find((item) => item.isin === stock.isin);
+    if (!monthlyStock) return { month, value: 0 };
+    if (selectedScheme === "all") return { month, value: monthlyStock.net };
+
+    const schemeMovement = monthlyStock.schemes.find((item) => item.scheme === selectedScheme);
+    return { month, value: schemeMovement?.change || 0 };
+  });
+}
+
+function makeTrendBars(stock) {
+  const trend = movementTrend(stock);
+  const availableValues = trend.map((item) => item.value).filter(Number.isFinite);
+  const maxAbsoluteValue = Math.max(1, ...availableValues.map((value) => Math.abs(value)));
+  const baseline = 18;
+  const barWidth = 17;
+  const barCenters = [18, 56, 94];
+  const tooltipCenters = [23, 56, 89];
+  const trendDescription = trend.map(({ month, value }) => {
+    const label = monthOnlyFormatter.format(monthDate(month));
+    return `${label}: ${Number.isFinite(value) ? `${formatSignedQuantity(value)} shares` : "unavailable"}`;
+  }).join("; ");
+  const bars = trend.map(({ month, value }, index) => {
+    const monthLabel = monthOnlyFormatter.format(monthDate(month));
+    const shortMonthLabel = monthLabel.slice(0, 3);
+    const x = barCenters[index] - (barWidth / 2);
+    const isAvailable = Number.isFinite(value);
+    const barClass = !isAvailable ? "unavailable" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
+    const height = !isAvailable ? 4 : value === 0 ? 2 : Math.max(3, (Math.abs(value) / maxAbsoluteValue) * 13);
+    const y = !isAvailable ? baseline - 2 : value > 0 ? baseline - height : value < 0 ? baseline : baseline - 1;
+    const valueLabel = isAvailable ? `${formatSignedQuantity(value)} shares` : "unavailable";
+    const compactValueLabel = isAvailable ? formatCompactQuantity(value) : "Unavailable";
+    const accessibleLabel = `${monthLabel}: ${valueLabel}`;
+    const tooltipCenter = tooltipCenters[index];
+
+    return `
+      <g class="trend-bar-group" tabindex="0" role="img" aria-label="${escapeHtml(accessibleLabel)}">
+        <title>${escapeHtml(accessibleLabel)}</title>
+        <rect class="trend-bar ${barClass}" x="${x}" y="${y}" width="${barWidth}" height="${height}" rx="2"></rect>
+        <g class="trend-value-tooltip" aria-hidden="true">
+          <rect x="${tooltipCenter - 23}" y="0.5" width="46" height="14" rx="3"></rect>
+          <text x="${tooltipCenter}" y="10">${escapeHtml(compactValueLabel)}</text>
+        </g>
+        <text class="trend-month-label" x="${barCenters[index]}" y="36">${escapeHtml(shortMonthLabel)}</text>
+      </g>
+    `;
+  }).join("");
+
+  return `
+    <div class="trend-chart">
+      <svg viewBox="0 0 112 40" role="img" aria-label="Monthly net quantity change in shares, oldest to newest. ${escapeHtml(trendDescription)}">
+        <line class="trend-baseline" x1="5" y1="18" x2="107" y2="18"></line>
+        ${bars}
+      </svg>
+    </div>
+  `;
+}
+
 function makeRow(stock) {
   const netDirection = stock.net >= 0 ? "positive" : "negative";
   const quote = marketData.securities[stock.isin];
@@ -242,6 +324,7 @@ function makeRow(stock) {
           ${ticker ? `<span aria-hidden="true">·</span><span class="ticker">${escapeHtml(ticker)}</span>` : ""}
         </div>
       </td>
+      <td class="trend-cell">${makeTrendBars(stock)}</td>
       <td class="change-cell">
         <span class="net-value ${netDirection}">${formatSignedQuantity(stock.net)}</span>
         ${stock.isSchemeSpecific ? `
@@ -370,7 +453,7 @@ function renderRows() {
 
   stocksBody.innerHTML = stocks.length
     ? stocks.map(makeRow).join("")
-    : `<tr class="empty-state"><td colspan="6"><strong>No matching stocks</strong>Try a different search or filter.</td></tr>`;
+    : `<tr class="empty-state"><td colspan="7"><strong>No matching stocks</strong>Try a different search or filter.</td></tr>`;
 }
 
 function renderMonth() {
