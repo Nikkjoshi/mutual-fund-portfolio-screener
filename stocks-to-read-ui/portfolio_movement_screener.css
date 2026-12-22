@@ -293,17 +293,36 @@ th small { display: block; margin-top: 2px; font-size: .69rem; font-weight: 560;
 .info-tooltip:focus-within .info-tooltip-content { visibility: visible; opacity: 1; transform: translateY(0); }
 td { height: 59px; padding: 8px 15px; border-top: 1px solid var(--line); font-size: .84rem; }
 tbody tr:hover { background: #fafbfa; }
-.movement-table { min-width: 1080px; }
-.movement-table th:first-child { width: 23%; }
-.change-column { width: 14%; }
-.status-column { width: 11%; }
-.price-column { width: 11%; }
-.market-cap-column { width: 13%; }
-.scheme-column { width: 28%; }
+.movement-table { min-width: 1180px; }
+.movement-table th:first-child { width: 21%; }
+.trend-column { width: 11%; }
+.change-column { width: 12%; }
+.status-column { width: 10%; }
+.price-column { width: 10%; }
+.market-cap-column { width: 12%; }
+.scheme-column { width: 24%; }
 .numeric-column, .change-cell, .market-value-cell, .holding-quantity { text-align: right; }
 .stock-name { margin-bottom: 2px; color: var(--ink); font-weight: 720; line-height: 1.25; }
 .stock-meta { display: flex; flex-wrap: wrap; gap: 3px 7px; color: var(--subtle); font-size: .72rem; line-height: 1.3; }
 .ticker { font-weight: 700; }
+.trend-cell { padding-top: 5px; padding-bottom: 5px; }
+.trend-chart { width: 112px; max-width: 100%; }
+.trend-chart svg { display: block; width: 100%; height: 40px; overflow: visible; }
+.trend-baseline { stroke: #d4dbd7; stroke-dasharray: 2 3; stroke-width: 1; }
+.trend-bar { transition: opacity .12s ease, stroke-width .12s ease; }
+.trend-bar.positive { fill: var(--green); }
+.trend-bar.negative { fill: var(--red); }
+.trend-bar.neutral { fill: #87938e; }
+.trend-bar.unavailable { fill: transparent; stroke: #9aa39f; stroke-dasharray: 2 2; }
+.trend-bar-group:hover .trend-bar { opacity: .78; }
+.trend-bar-group:focus { outline: none; }
+.trend-bar-group:focus .trend-bar { stroke: var(--accent); stroke-width: 1.5; }
+.trend-value-tooltip { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+.trend-value-tooltip rect { fill: #17211d; stroke: var(--paper); stroke-width: .75; }
+.trend-value-tooltip text { fill: #fff; font-size: 7px; font-variant-numeric: tabular-nums; font-weight: 720; text-anchor: middle; }
+.trend-bar-group:hover .trend-value-tooltip,
+.trend-bar-group:focus .trend-value-tooltip { visibility: visible; opacity: 1; }
+.trend-month-label { fill: var(--subtle); font-size: 7.5px; font-weight: 650; text-anchor: middle; }
 .net-value, .market-value, .holding-quantity, .ticker-value { font-variant-numeric: tabular-nums; }
 .net-value { font-weight: 760; white-space: nowrap; }
 .net-value.positive, .scheme-quantity.added { color: var(--green); }
@@ -390,12 +409,14 @@ tbody tr:hover { background: #fafbfa; }
   .movement-table tbody { display: block; }
   .movement-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 7px; border-bottom: 1px solid var(--line-strong); padding: 12px 10px; }
   .movement-table td { display: block; height: auto; border: 0; padding: 0; }
-  .movement-table td:first-child { position: static; grid-column: 1; grid-row: 1 / span 2; min-width: 0; background: transparent; }
+  .movement-table td:first-child { position: static; grid-column: 1; grid-row: 1; min-width: 0; background: transparent; }
+  .movement-table .trend-cell { grid-column: 1; grid-row: 2; align-self: center; }
   .movement-table .change-cell { grid-column: 2; grid-row: 1; align-self: center; text-align: right; }
   .movement-table .status-cell { grid-column: 3; grid-row: 1; align-self: center; }
-  .movement-table td:nth-child(4) { grid-column: 2; grid-row: 2; text-align: right; }
-  .movement-table td:nth-child(5) { grid-column: 3; grid-row: 2; text-align: right; }
+  .movement-table td:nth-child(5) { grid-column: 2; grid-row: 2; text-align: right; }
+  .movement-table td:nth-child(6) { grid-column: 3; grid-row: 2; text-align: right; }
   .movement-table .schemes-cell { grid-column: 1 / -1; grid-row: 3; border-top: 1px dashed var(--line); padding-top: 7px; }
+  .trend-chart { width: 104px; }
   .stock-name { font-size: .88rem; }
   .quantity-context, .desktop-scheme-activity { display: none; }
   .mobile-label { display: block; margin-bottom: 1px; color: var(--subtle); font-size: .65rem; font-weight: 650; }
