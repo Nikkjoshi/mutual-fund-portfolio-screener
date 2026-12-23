@@ -6,6 +6,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import build_daily_eod_market_data as gm
 
@@ -55,6 +56,30 @@ def quote(isin, exchange, symbol, close, last, volume=100, series="EQ"):
         "LastPric": last,
         "TtlTradgVol": volume,
     }
+
+
+def coverage(
+    requested,
+    priced,
+    market_cap,
+    unmatched=None,
+):
+    unmatched = unmatched or []
+    return {
+        "requested": requested,
+        "priced": priced,
+        "marketCap": market_cap,
+        "unmatchedCount": len(unmatched),
+        "unmatched": unmatched,
+    }
+
+
+def publication_payload(as_of, snapshot_coverage):
+    return {"asOf": as_of, "coverage": snapshot_coverage}
+
+
+def previous_manifest(as_of, snapshot_coverage):
+    return {"asOf": as_of, "coverage": snapshot_coverage}
 
 
 class MarketDataTests(unittest.TestCase):
@@ -108,6 +133,172 @@ class MarketDataTests(unittest.TestCase):
         )
         self.assertIsNone(payload["securities"]["INE1"]["ltp"])
         self.assertEqual(payload["coverage"]["unmatched"], [{"isin": "INE1", "name": "One"}])
+
+    def test_known_jb_chemicals_mismatch_is_reported_separately(self):
+        isin = "INE572A01036"
+        files = downloads([], [], [{"ISIN": isin, "IssdCptl": "100"}])
+        payload = gm.build_payload(
+            {isin: "JB Chemicals & Pharmaceuticals Limited"},
+            gm.dt.date(2026, 12, 8),
+            files,
+            gm.dt.datetime(2026, 12, 8, 18, 0, tzinfo=gm.INDIA_TZ),
+        )
+        self.assertEqual(payload["coverage"]["knownUnmatchedCount"], 1)
+        self.assertEqual(payload["coverage"]["knownUnmatched"][0]["isin"], isin)
+        self.assertEqual(payload["coverage"]["unexpectedUnmatchedCount"], 0)
+
+    def test_latest_complete_day_falls_back_after_source_failure(self):
+        start = gm.dt.date(2026, 12, 9)
+        expected_downloads = downloads([], [], [])
+        attempts = []
+
+        def fake_download_day(http, candidate):
+            attempts.append(candidate)
+            if candidate == start:
+                raise gm.SourceError("not published")
+            return expected_downloads
+
+        with mock.patch.object(gm, "download_day", side_effect=fake_download_day):
+            trade_date, actual_downloads, failures = gm.latest_complete_day(
+                mock.sentinel.http, start, 3
+            )
+
+        self.assertEqual(trade_date, gm.dt.date(2026, 12, 8))
+        self.assertIs(actual_downloads, expected_downloads)
+        self.assertEqual(attempts, [start, gm.dt.date(2026, 12, 8)])
+        self.assertIn("2026-12-09: not published", failures)
+
+    def test_malformed_bhavcopy_schema_is_rejected(self):
+        malformed_header = [column for column in BHAVCOPY_HEADER if column != "ClsPric"]
+        malformed = io.BytesIO()
+        with zipfile.ZipFile(malformed, "w") as archive:
+            archive.writestr("nse.csv", csv_bytes(malformed_header, []))
+        files = downloads([], [], [])
+        files[0] = gm.Download("nseBhavcopy", "nse.zip", "https://nse.test", malformed.getvalue())
+
+        with self.assertRaisesRegex(gm.SourceError, "missing required columns: ClsPric"):
+            gm.build_payload({"INE1": "One"}, gm.dt.date(2026, 12, 8), files)
+
+    def test_malformed_security_master_schema_is_rejected(self):
+        files = downloads([], [], [])
+        malformed = csv_bytes(["ISIN", "IssuedCapital"], [])
+        files[2] = gm.Download(
+            "securityMaster",
+            "security.csv.gz",
+            "https://master.test",
+            gzip.compress(malformed),
+        )
+
+        with self.assertRaisesRegex(gm.SourceError, "missing required columns: IssdCptl"):
+            gm.build_payload({"INE1": "One"}, gm.dt.date(2026, 12, 8), files)
+
+    def test_duplicate_date_returns_no_changes_before_coverage_checks(self):
+        candidate = publication_payload(
+            "2026-12-08", coverage(1, 0, 0, [{"isin": "INE1", "name": "One"}])
+        )
+        previous = previous_manifest("2026-12-08", coverage(100, 100, 100))
+        self.assertEqual(gm.validate_publication(candidate, previous), "no_changes")
+
+    def test_older_candidate_is_rejected(self):
+        candidate = publication_payload("2026-12-07", coverage(100, 100, 100))
+        previous = previous_manifest("2026-12-08", coverage(100, 100, 100))
+        with self.assertRaisesRegex(gm.SourceError, "Refusing to replace newer market data"):
+            gm.validate_publication(candidate, previous)
+
+    def test_price_and_market_cap_coverage_must_both_reach_99_percent(self):
+        low_price = publication_payload("2026-12-09", coverage(100, 98, 100))
+        with self.assertRaisesRegex(gm.SourceError, "Price coverage 98.00%"):
+            gm.validate_publication(low_price, None)
+
+        low_market_cap = publication_payload("2026-12-09", coverage(100, 100, 98))
+        with self.assertRaisesRegex(gm.SourceError, "Market-cap coverage 98.00%"):
+            gm.validate_publication(low_market_cap, None)
+
+    def test_coverage_regression_is_rejected_even_above_minimum(self):
+        known = [{"isin": "INE572A01036", "name": "JB Chemicals"}]
+        candidate = publication_payload("2026-12-09", coverage(100, 99, 99, known))
+        previous = previous_manifest("2026-12-08", coverage(100, 100, 100))
+        with self.assertRaisesRegex(gm.SourceError, "Price coverage regressed"):
+            gm.validate_publication(candidate, previous)
+
+    def test_new_unmatched_isin_is_rejected(self):
+        known = {"isin": "INE572A01036", "name": "JB Chemicals"}
+        unexpected = {"isin": "INE999", "name": "Unexpected"}
+        candidate = publication_payload(
+            "2026-12-09", coverage(1000, 998, 998, [known, unexpected])
+        )
+        previous = previous_manifest("2026-12-08", coverage(500, 499, 499, [known]))
+        with self.assertRaisesRegex(gm.SourceError, "newly unmatched ISINs: INE999"):
+            gm.validate_publication(candidate, previous)
+
+    def test_main_duplicate_date_does_not_write_outputs_or_raw_files(self):
+        files = downloads(
+            [quote("INE1", "NSE", "ONE", "100", "101")],
+            [],
+            [{"ISIN": "INE1", "IssdCptl": "10000000"}],
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            screener = root / "portfolio.js"
+            output = root / "market.js"
+            manifest = root / "manifest.json"
+            raw_dir = root / "raw"
+            screener.write_text(
+                'window.SCREENER_DATA = {"data":{"2026-12":[{"isin":"INE1","name":"One"}]}};\n'
+            )
+            output.write_text("last-good-output\n")
+            manifest.write_text(
+                json.dumps(previous_manifest("2026-12-08", coverage(1, 1, 1)))
+            )
+
+            with (
+                mock.patch.object(
+                    gm,
+                    "latest_complete_day",
+                    return_value=(gm.dt.date(2026, 12, 8), files, []),
+                ),
+                mock.patch.object(gm, "write_outputs") as write_outputs,
+                mock.patch.object(gm, "preserve_downloads") as preserve_downloads,
+            ):
+                result = gm.main(
+                    [
+                        "--screener-data", str(screener),
+                        "--output", str(output),
+                        "--manifest", str(manifest),
+                        "--raw-dir", str(raw_dir),
+                    ]
+                )
+
+            self.assertEqual(result, 0)
+            self.assertEqual(output.read_text(), "last-good-output\n")
+            write_outputs.assert_not_called()
+            preserve_downloads.assert_not_called()
+            self.assertFalse(raw_dir.exists())
+
+    def test_atomic_output_failure_restores_both_last_good_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            output = root / "market.js"
+            manifest = root / "manifest.json"
+            output.write_bytes(b"old market")
+            manifest.write_bytes(b"old manifest")
+            original_replace = Path.replace
+
+            def fail_second_install(path, target):
+                target = Path(target)
+                if path.name.endswith(".next") and target == manifest:
+                    raise OSError("simulated manifest install failure")
+                return original_replace(path, target)
+
+            with mock.patch.object(Path, "replace", autospec=True, side_effect=fail_second_install):
+                with self.assertRaisesRegex(gm.SourceError, "Could not atomically publish"):
+                    gm.atomic_write_outputs(
+                        [(output, b"new market"), (manifest, b"new manifest")]
+                    )
+
+            self.assertEqual(output.read_bytes(), b"old market")
+            self.assertEqual(manifest.read_bytes(), b"old manifest")
+            self.assertEqual(sorted(path.name for path in root.iterdir()), ["manifest.json", "market.js"])
 
 
 if __name__ == "__main__":
