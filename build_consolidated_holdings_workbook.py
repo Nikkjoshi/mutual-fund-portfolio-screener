@@ -49,6 +49,15 @@ SCHEMES = [
     Scheme("carnelian", "Carnelian Small Cap Fund", "carnelian", "Sheet1", 1.0, "2026-11"),
 ]
 
+OUTPUT_SCHEME_NAMES = {
+    "invesco": "Invesco",
+    "iti": "ITI",
+    "trust": "TRUSTMF",
+    "helios": "Helios",
+    "abakkus": "Abakkus",
+    "carnelian": "Carnelian",
+}
+
 ISIN_RE = re.compile(r"IN[A-Z0-9]{10}")
 STOP_SECTION_RE = re.compile(r"\b(money market instruments|debt instruments|others)\b", re.I)
 
@@ -460,6 +469,17 @@ def build_model(
         ),
     )
     return {
+        "source": "small_cap_holdings.xlsx",
+        "scheme_definitions": [
+            {
+                "key": scheme.key,
+                "output_name": OUTPUT_SCHEME_NAMES[scheme.key],
+                "display_name": scheme.display_name,
+                "launch_month": scheme.launch_month,
+            }
+            for scheme in SCHEMES
+            if scheme.key in OUTPUT_SCHEME_NAMES
+        ],
         "months": months,
         "previous_month": previous_month,
         "current_month": current_month,
@@ -469,6 +489,15 @@ def build_model(
         "changes": changes,
         "normalized": normalized,
     }
+
+
+def build_normalized_model(
+    downloads: Path, months: list[str], temp_dir: Path
+) -> dict[str, Any]:
+    """Extract, validate, and normalize source workbooks without authoring Excel."""
+    records, coverage = extract_months(downloads, months, temp_dir)
+    validate_supported_coverage(coverage, months)
+    return build_model(records, coverage, months)
 
 
 def available_months(downloads: Path) -> list[str]:
@@ -483,24 +512,34 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--downloads", type=Path, default=Path("downloads"))
     parser.add_argument("--months", nargs="+", help="months to include, YYYY-MM")
+    parser.add_argument(
+        "--normalized-input",
+        type=Path,
+        help="reuse a validated normalized holdings JSON instead of reading AMC files",
+    )
     parser.add_argument("--output", type=Path, default=Path("outputs/small_cap_holdings.xlsx"))
     args = parser.parse_args(argv)
-    months = args.months or available_months(args.downloads)
-    if len(months) < 2:
-        parser.error("at least two downloaded months are required")
-    for month in months:
-        if not re.fullmatch(r"\d{4}-\d{2}", month):
-            parser.error(f"invalid month: {month}")
-    months = sorted(dict.fromkeys(months))
+    if args.normalized_input:
+        model = json.loads(args.normalized_input.read_text(encoding="utf-8"))
+        months = model.get("months", [])
+        coverage = model.get("coverage", [])
+    else:
+        months = args.months or available_months(args.downloads)
+        if len(months) < 2:
+            parser.error("at least two downloaded months are required")
+        for month in months:
+            if not re.fullmatch(r"\d{4}-\d{2}", month):
+                parser.error(f"invalid month: {month}")
+        months = sorted(dict.fromkeys(months))
     builder = Path(__file__).with_name("export_holdings_workbook_excel.mjs")
     if not builder.exists():
         raise RuntimeError(f"workbook builder is missing: {builder}")
     node, node_modules = find_runtime_paths()
     with tempfile.TemporaryDirectory(prefix="small-cap-holdings-") as folder:
         temp_dir = Path(folder)
-        records, coverage = extract_months(args.downloads, months, temp_dir)
-        validate_supported_coverage(coverage, months)
-        model = build_model(records, coverage, months)
+        if not args.normalized_input:
+            model = build_normalized_model(args.downloads, months, temp_dir)
+            coverage = model["coverage"]
         data_path = temp_dir / "holdings.json"
         data_path.write_text(json.dumps(model, indent=2), encoding="utf-8")
         temp_builder = temp_dir / builder.name

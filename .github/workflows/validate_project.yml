@@ -24,8 +24,11 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Check Python syntax
-        run: python -m py_compile download_monthly_portfolios.py build_consolidated_holdings_workbook.py build_daily_eod_market_data.py stocks-to-read-ui/generate_portfolio_movement_data.py
+        run: python -m py_compile download_monthly_portfolios.py build_normalized_holdings_dataset.py build_consolidated_holdings_workbook.py build_daily_eod_market_data.py run_data_refresh.py stocks-to-read-ui/generate_portfolio_movement_data.py stocks-to-read-ui/generate_scheme_holdings_data.py
 
       - name: Check JavaScript syntax
         run: node --check stocks-to-read-ui/portfolio_movement_screener.js
+
+      - name: Check canonical normalized history
+        run: python stocks-to-read-ui/generate_portfolio_movement_data.py data/normalized_holdings.json /tmp/portfolio_movement_data.js
 
