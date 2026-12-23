@@ -9,7 +9,9 @@
 
 ## P1 — Improve reliability
 
-- Add a coded completeness gate so an incomplete month cannot be published.
+- [x] Add a safe non-publishing monthly controller with a machine-readable report.
+- [x] Separate normalized holdings from the optional Excel review artifact.
+- [x] Add a coded completeness gate so an incomplete month cannot be published.
 - Record inconsistencies as GitHub Issues with the affected scheme, month, expected result, and evidence.
 - Add end-to-end tests using representative source workbooks.
 - Publish methodology, coverage, and data freshness clearly in the website.

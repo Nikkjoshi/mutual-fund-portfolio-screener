@@ -7,12 +7,16 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 | File | Plain-language purpose |
 | --- | --- |
 | `download_monthly_portfolios.py` | Downloads original monthly portfolio files from AMCs. |
-| `build_consolidated_holdings_workbook.py` | Combines supported schemes and months into one holdings workbook. |
-| `stocks-to-read-ui/generate_portfolio_movement_data.py` | Converts that workbook into movement data for the website. |
-| `stocks-to-read-ui/generate_scheme_holdings_data.py` | Converts the workbook into scheme-by-scheme holdings history for the website. |
+| `build_normalized_holdings_dataset.py` | Converts original AMC files into the reusable machine-readable holdings layer. |
+| `build_consolidated_holdings_workbook.py` | Exports the normalized holdings into an optional human-review workbook. |
+| `stocks-to-read-ui/generate_portfolio_movement_data.py` | Converts normalized holdings into movement data for the website. |
+| `stocks-to-read-ui/generate_scheme_holdings_data.py` | Converts normalized holdings into scheme-by-scheme history for the website. |
 | `build_daily_eod_market_data.py` | Builds daily NSE/BSE prices, LTP, and market capitalisation. |
 | `stocks-to-read-ui/index.html` | Opens the screener website. |
 | `wrangler.jsonc` | Tells Cloudflare which static website folder to publish. |
+| `run_data_refresh.py` | Runs the monthly pipeline safely and reports whether new UI data is ready. |
+| `data/normalized_holdings.json` | Versioned machine history used by incremental GitHub refreshes. |
+| `P0_AUTOMATION_KANBAN.md` | Shows completed work, dependencies, human decisions, and next feedback loops. |
 
 The website loads the monthly portfolio-movement dataset and the daily EOD market dataset, joining them by ISIN.
 
@@ -30,6 +34,31 @@ For a manual Cloudflare deployment, run `npx wrangler deploy` from the repositor
 Raw AMC downloads, generated Excel outputs, and raw exchange files are intentionally excluded from Git. The generated website datasets remain tracked because the static website needs them.
 
 See [ROADMAP.md](ROADMAP.md) for the P0, reliability, and automation phases.
+
+## Run a safe monthly refresh
+
+Use the controller to run the complete monthly pipeline with already-downloaded
+AMC files. Its default behavior stages and validates the results without
+changing the live website data:
+
+```bash
+python3 run_data_refresh.py monthly --month 2026-11 --skip-download
+```
+
+The run report is written under `outputs/refresh/monthly-YYYY-MM/`. If every
+stage succeeds, its status is `ready_for_publication` or `no_changes`.
+Supplying `--publish` atomically replaces the live UI datasets, so it should
+be used only after the staged report has been reviewed.
+
+The run first creates `normalized_holdings.json`. That is the shared machine
+layer for the website, optional Excel export, and future Supabase loading. On a
+cloud runner, add `--skip-workbook`; this avoids the desktop-only Excel export
+without changing the generated website data.
+
+The manual GitHub workflow **Refresh monthly portfolios** uses the versioned
+history under `data/`, downloads only the selected month, and opens a pull
+request if the website data changed. It does not deploy from its temporary
+branch; Cloudflare deploys after the reviewed pull request reaches `main`.
 
 ## Download monthly portfolios
 
@@ -108,12 +137,19 @@ normalize scheme sheets and compare two adjacent months by ISIN to produce:
 
 ISIN should be the primary key; company names are not stable enough by themselves.
 
-## Build the consolidated holdings workbook
+## Build normalized holdings and the optional workbook
 
-After downloading at least two months, build the operational workbook with:
+Build the reusable data layer directly from the original downloads:
 
 ```bash
-python3 build_consolidated_holdings_workbook.py --months 2026-09 2026-10
+python3 build_normalized_holdings_dataset.py --months 2026-09 2026-10
+```
+
+Then create the optional human-review workbook from that same data:
+
+```bash
+python3 build_consolidated_holdings_workbook.py \
+  --normalized-input outputs/normalized_holdings.json
 ```
 
 The workbook contains one checking sheet for each supported fund:
@@ -133,7 +169,7 @@ review instead of being silently classified as an exit plus a new purchase.
 
 ```bash
 python3 stocks-to-read-ui/generate_portfolio_movement_data.py \
-  outputs/small_cap_holdings.xlsx \
+  outputs/normalized_holdings.json \
   stocks-to-read-ui/portfolio_movement_data.js
 ```
 

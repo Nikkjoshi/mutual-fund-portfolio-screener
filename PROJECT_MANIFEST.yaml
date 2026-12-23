@@ -9,6 +9,16 @@ file_naming:
   required_header: Every new executable must briefly state its purpose, input, output, and run command
   registration: Every important new pipeline file must be added to this manifest
 
+automation:
+  file: run_data_refresh.py
+  purpose: Run the existing monthly stages in order, stage outputs, validate them, and write a refresh report
+  default_behavior: Non-publishing; live UI data changes only when --publish is explicitly supplied
+  report: outputs/refresh/monthly-YYYY-MM/refresh_report.json
+  cloud_mode: Add --skip-workbook to run the data path without the desktop Excel exporter
+  monthly_workflow: .github/workflows/refresh_monthly_portfolios.yml
+  operating_board: P0_AUTOMATION_KANBAN.md
+  canonical_history: data/normalized_holdings.json
+
 pipeline:
   - step: 1
     name: Download monthly portfolios
@@ -17,32 +27,38 @@ pipeline:
     output: Original AMC workbooks and monthly audit manifest under downloads/
 
   - step: 2
-    name: Build consolidated holdings workbook
-    file: build_consolidated_holdings_workbook.py
+    name: Build normalized holdings dataset
+    file: build_normalized_holdings_dataset.py
     input: Complete monthly download folders
-    output: Consolidated Excel workbook with six supported scheme sheets; pre-launch months remain blank
-    helper: export_holdings_workbook_excel.mjs
+    output: Versionable normalized JSON used by website generators, Excel export, and future database loading
 
   - step: 3
-    name: Generate portfolio movement data
-    file: stocks-to-read-ui/generate_portfolio_movement_data.py
-    input: Consolidated holdings workbook
-    output: stocks-to-read-ui/portfolio_movement_data.js
+    name: Build optional consolidated holdings workbook
+    file: build_consolidated_holdings_workbook.py
+    input: Normalized holdings JSON, or complete monthly download folders for backward compatibility
+    output: Human-review Excel workbook with six supported scheme sheets; pre-launch months remain blank
+    helper: export_holdings_workbook_excel.mjs
 
   - step: 4
-    name: Generate scheme holdings data
-    file: stocks-to-read-ui/generate_scheme_holdings_data.py
-    input: Consolidated holdings workbook
-    output: stocks-to-read-ui/scheme_holdings_data.json and stocks-to-read-ui/scheme_holdings_data.js local-file fallback
+    name: Generate portfolio movement data
+    file: stocks-to-read-ui/generate_portfolio_movement_data.py
+    input: Normalized holdings JSON; consolidated workbook remains supported
+    output: stocks-to-read-ui/portfolio_movement_data.js
 
   - step: 5
+    name: Generate scheme holdings data
+    file: stocks-to-read-ui/generate_scheme_holdings_data.py
+    input: Normalized holdings JSON; consolidated workbook remains supported
+    output: stocks-to-read-ui/scheme_holdings_data.json and stocks-to-read-ui/scheme_holdings_data.js local-file fallback
+
+  - step: 6
     name: Build daily EOD market data
     file: build_daily_eod_market_data.py
     input: Portfolio movement ISINs and official NSE/BSE files
     output: stocks-to-read-ui/daily_eod_market_data.js and market-data audit files
     status: Loaded by the website and joined to portfolio movements by ISIN
 
-  - step: 6
+  - step: 7
     name: Display the screener website
     file: stocks-to-read-ui/index.html
     input: Portfolio movement, scheme holdings, and daily EOD market datasets under stocks-to-read-ui/
@@ -52,8 +68,9 @@ pipeline:
 
 important_rules:
   - Original AMC files under downloads/ are the immutable raw source.
+  - Normalized holdings JSON is the reusable machine layer shared by website, Excel, and future database outputs.
   - Never publish a month until every required scheme is downloaded and parsed successfully.
-  - The consolidated workbook is an intermediate operational output, not the raw source.
+  - The consolidated workbook is an optional human-review output, not the raw source or database.
   - Generated JavaScript data files should be rebuilt by their generator, not hand-edited.
   - Update this manifest whenever a pipeline file is added, removed, or renamed.
 

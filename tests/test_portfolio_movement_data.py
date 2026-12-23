@@ -1,5 +1,6 @@
 import datetime as dt
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,8 +39,26 @@ class PortfolioMovementDataTests(unittest.TestCase):
             workbook.save(path)
 
             payload = gm.build_dataset(path)
+            normalized = Path(folder) / "normalized.json"
+            normalized.write_text(
+                json.dumps({
+                    "source": "holdings.xlsx",
+                    "months": ["2026-09", "2026-10"],
+                    "scheme_definitions": [
+                        {"key": "trust", "output_name": "TRUSTMF", "display_name": "TRUSTMF Small Cap Fund"},
+                        {"key": "carnelian", "output_name": "Carnelian", "display_name": "Carnelian Small Cap Fund"},
+                    ],
+                    "matrix": [
+                        {"scheme_key": "trust", "security": "Trust Stock", "isin": "INE000000001", "industry": "Banks", "quantities": {"2026-09": 100, "2026-10": 125}},
+                        {"scheme_key": "carnelian", "security": "Launch Stock", "isin": "INE000000002", "industry": "Finance", "quantities": {"2026-09": None, "2026-10": 50}},
+                    ],
+                }),
+                encoding="utf-8",
+            )
+            normalized_payload = gm.build_dataset(normalized)
 
         self.assertEqual(payload["schemes"], ["TRUSTMF", "Carnelian"])
+        self.assertEqual(normalized_payload, payload)
         self.assertEqual(
             payload["schemeCoverage"]["Carnelian"]["availableMonths"],
             ["2026-10"],

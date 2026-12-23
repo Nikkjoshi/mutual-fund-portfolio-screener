@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate the month-on-month portfolio movement dataset used by the website.
 
-Input: the consolidated holdings workbook.
+Input: normalized holdings JSON (preferred) or the consolidated holdings workbook.
 Output: stocks-to-read-ui/portfolio_movement_data.js.
-Run: python3 stocks-to-read-ui/generate_portfolio_movement_data.py INPUT.xlsx OUTPUT.js
+Run: python3 stocks-to-read-ui/generate_portfolio_movement_data.py INPUT.json OUTPUT.js
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def clean_number(value: Any) -> int | float:
     return int(number) if number.is_integer() else number
 
 
-def build_dataset(workbook_path: Path) -> dict[str, Any]:
+def build_dataset_from_workbook(workbook_path: Path) -> dict[str, Any]:
     workbook = openpyxl.load_workbook(workbook_path, read_only=True, data_only=True)
     schemes = workbook.sheetnames
     month_indexes: dict[str, dict[str, int]] = {}
@@ -163,13 +163,126 @@ def build_dataset(workbook_path: Path) -> dict[str, Any]:
     }
 
 
+def build_dataset_from_normalized(normalized_path: Path) -> dict[str, Any]:
+    model = json.loads(normalized_path.read_text(encoding="utf-8"))
+    months = sorted(model["months"])
+    definitions = model["scheme_definitions"]
+    matrix = model["matrix"]
+    schemes = [item["output_name"] for item in definitions]
+    rows_by_key = {
+        item["key"]: [row for row in matrix if row["scheme_key"] == item["key"]]
+        for item in definitions
+    }
+    available = {
+        item["key"]: {
+            month: any(
+                isinstance(row["quantities"].get(month), (int, float))
+                for row in rows_by_key[item["key"]]
+            )
+            for month in months
+        }
+        for item in definitions
+    }
+    comparison_months = [
+        current for current in months if previous_month(current) in months
+    ]
+    datasets: dict[str, list[dict[str, Any]]] = {}
+    comparison_schemes: dict[str, list[str]] = {}
+
+    for current in comparison_months:
+        previous = previous_month(current)
+        securities: dict[str, dict[str, Any]] = {}
+        included = [
+            item
+            for item in definitions
+            if available[item["key"]][previous] and available[item["key"]][current]
+        ]
+        comparison_schemes[current] = [item["output_name"] for item in included]
+
+        for item in included:
+            for row in rows_by_key[item["key"]]:
+                isin = str(row.get("isin") or "").strip()
+                if not isin:
+                    continue
+                previous_quantity = clean_number(row["quantities"].get(previous))
+                current_quantity = clean_number(row["quantities"].get(current))
+                change = current_quantity - previous_quantity
+                record = securities.setdefault(
+                    isin,
+                    {
+                        "name": str(row.get("security") or "").strip(),
+                        "isin": isin,
+                        "industry": str(row.get("industry") or "").strip(),
+                        "previousQuantity": 0,
+                        "currentQuantity": 0,
+                        "schemes": [],
+                    },
+                )
+                record["previousQuantity"] += previous_quantity
+                record["currentQuantity"] += current_quantity
+                if change:
+                    record["schemes"].append(
+                        {
+                            "scheme": item["output_name"],
+                            "change": change,
+                            "previousQuantity": previous_quantity,
+                            "currentQuantity": current_quantity,
+                        }
+                    )
+
+        changes: list[dict[str, Any]] = []
+        for record in securities.values():
+            if not record["schemes"]:
+                continue
+            net = record["currentQuantity"] - record["previousQuantity"]
+            if record["previousQuantity"] == 0 and record["currentQuantity"] > 0:
+                status = "new"
+            elif record["currentQuantity"] == 0 and record["previousQuantity"] > 0:
+                status = "exited"
+            elif net > 0:
+                status = "increased"
+            elif net < 0:
+                status = "reduced"
+            else:
+                status = "mixed"
+            record["net"] = net
+            record["status"] = status
+            record["schemes"].sort(key=lambda scheme: abs(scheme["change"]), reverse=True)
+            changes.append(record)
+        changes.sort(key=lambda record: abs(record["net"]), reverse=True)
+        datasets[current] = changes
+
+    return {
+        "source": model.get("source", "small_cap_holdings.xlsx"),
+        "schemes": schemes,
+        "schemeCoverage": {
+            item["output_name"]: {
+                "displayName": item["display_name"],
+                "availableMonths": [
+                    month for month in months if available[item["key"]][month]
+                ],
+            }
+            for item in definitions
+        },
+        "comparisonSchemes": comparison_schemes,
+        "months": list(reversed(comparison_months)),
+        "data": datasets,
+    }
+
+
+def build_dataset(source_path: Path) -> dict[str, Any]:
+    if source_path.suffix.lower() == ".json":
+        return build_dataset_from_normalized(source_path)
+    return build_dataset_from_workbook(source_path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("workbook", type=Path)
+    parser.add_argument("holdings_source", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
 
-    payload = build_dataset(args.workbook)
+    payload = build_dataset(args.holdings_source)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         "window.SCREENER_DATA = "
