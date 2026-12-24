@@ -12,6 +12,9 @@ on:
         required: true
         default: "10"
         type: string
+  schedule:
+    # 9:45 PM IST (16:15 UTC), Monday-Friday.
+    - cron: "15 16 * * 1-5"
 
 permissions:
   contents: write
@@ -27,7 +30,7 @@ jobs:
     timeout-minutes: 20
     env:
       TARGET_DATE: ${{ inputs.date }}
-      LOOKBACK_DAYS: ${{ inputs.lookback_days }}
+      LOOKBACK_DAYS: ${{ inputs.lookback_days || '10' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -106,6 +109,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          open_eod_prs="$(gh pr list \
+            --base main \
+            --state open \
+            --limit 1000 \
+            --json headRefName \
+            --jq '[.[] | select(.headRefName | startswith("automation/eod-"))] | length')"
+          if [[ "$open_eod_prs" -gt 0 ]]; then
+            echo "An EOD automation pull request is already open; skipping a new proposal."
+            exit 0
+          fi
+
           git add \
             stocks-to-read-ui/daily_eod_market_data.js \
             market-data/manifest.json

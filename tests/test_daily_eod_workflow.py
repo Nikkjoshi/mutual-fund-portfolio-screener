@@ -1,4 +1,4 @@
-"""Verify the manual EOD workflow keeps its publication and review guardrails.
+"""Verify the manual and scheduled EOD workflow keeps its publication guardrails.
 
 Input: .github/workflows/refresh_daily_eod_market_data.yml.
 Output: unittest assertions over the workflow's durable safety contract.
@@ -22,11 +22,22 @@ class DailyEodWorkflowTests(unittest.TestCase):
     def setUpClass(cls):
         cls.text = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_is_manual_and_serialized(self):
+    def test_is_manual_scheduled_and_serialized(self):
         self.assertIn("workflow_dispatch:", self.text)
-        self.assertNotIn("schedule:", self.text)
+        self.assertIn("schedule:", self.text)
+        self.assertIn('cron: "15 16 * * 1-5"', self.text)
         self.assertIn("group: daily-eod-market-refresh", self.text)
         self.assertIn("cancel-in-progress: false", self.text)
+
+    def test_scheduled_runs_fall_back_to_default_lookback(self):
+        self.assertIn("LOOKBACK_DAYS: ${{ inputs.lookback_days || '10' }}", self.text)
+
+    def test_prevents_multiple_open_eod_automation_pull_requests(self):
+        self.assertIn("gh pr list", self.text)
+        self.assertIn("--state open", self.text)
+        self.assertIn('startswith("automation/eod-")', self.text)
+        self.assertIn("open_eod_prs", self.text)
+        self.assertLess(self.text.index("open_eod_prs"), self.text.index("gh pr create"))
 
     def test_builds_in_staging_and_runs_eod_safety_checks(self):
         self.assertIn("$RUNNER_TEMP/eod-refresh", self.text)
