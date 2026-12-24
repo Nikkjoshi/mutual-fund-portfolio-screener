@@ -66,6 +66,13 @@ pipeline:
     behavior: stocks-to-read-ui/portfolio_movement_screener.js
     design: stocks-to-read-ui/portfolio_movement_screener.css
 
+tracking:
+  file: tracking/monthly_disclosure_tracker.xlsx
+  purpose: Track monthly portfolio-disclosure coverage across AMFI-listed mutual fund houses, one scheme per row
+  input: AMFI portfolio-disclosure directory and current scheme coverage
+  sheets: Tracker, Summary, Guide
+  snapshot: "2026-12-24"
+
 important_rules:
   - Original AMC files under downloads/ are the immutable raw source.
   - Normalized holdings JSON is the reusable machine layer shared by website, Excel, and future database outputs.

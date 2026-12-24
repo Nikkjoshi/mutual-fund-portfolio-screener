@@ -17,6 +17,7 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 | `run_data_refresh.py` | Runs the monthly pipeline safely and reports whether new UI data is ready. |
 | `data/normalized_holdings.json` | Versioned machine history used by incremental GitHub refreshes. |
 | `P0_AUTOMATION_KANBAN.md` | Shows completed work, dependencies, human decisions, and next feedback loops. |
+| `tracking/monthly_disclosure_tracker.xlsx` | Tracks monthly disclosure coverage by fund house and scheme. |
 
 The website loads the monthly portfolio-movement dataset and the daily EOD market dataset, joining them by ISIN.
 
@@ -108,6 +109,20 @@ adapter breaks, add `--strict`:
 ```bash
 python3 download_monthly_portfolios.py --month 2026-11 --strict
 ```
+
+## Track coverage across fund houses
+
+Use `tracking/monthly_disclosure_tracker.xlsx` to pick the next fund house or
+scheme and track it through to completion. The workbook has one row per scheme,
+so a fund house can expand into as many scheme rows as needed.
+
+- **Tracker:** all 59 AMFI-listed fund houses, with monthly links, category
+  columns, status, blockers, and month coverage.
+- **Summary:** live counts by status and category.
+- **Guide:** how to add a scheme and what `Done` means.
+
+`Done` means the scheme's monthly files download, normalize, and pass
+validation. It does not mean every scheme from that fund house is covered.
 
 ## Status meanings
 
