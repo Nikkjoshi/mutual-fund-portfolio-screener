@@ -24,6 +24,12 @@ first GitHub feedback loop.
 | P0-07 Manual EOD workflow | Code | A manually dispatched workflow stages and validates official NSE/BSE data, retains 30-day audit evidence, and proposes only the two tracked market-data outputs through a review pull request. |
 | P0-08 First live EOD refresh | Operations | [Run 51561623711](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51561623711) validated official 2026-12-23 data; [PR #4](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/4) merged it, production deployment passed, and [run 51562517682](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51562517682) proved a duplicate is a clean no-op with no PR. |
 
+## In verification
+
+| ID | Item | Status | Evidence / feedback loop |
+| --- | --- | --- | --- |
+| D06 | Enable the weekday EOD schedule | `VERIFY` | Weekday schedule at 9:45 PM IST (16:15 UTC), Monday-Friday, with manual dispatch retained, default scheduled lookback handling, and a guard that keeps at most one open `automation/eod-*` pull request. Review the first five scheduled runs, including a holiday or duplicate no-op, before marking done. |
+
 ## Ready next
 
 | Item | Background work | Human input | Dependency | Feedback loop |
@@ -31,7 +37,6 @@ first GitHub feedback loop.
 | Run the first GitHub refresh | GitHub downloads, validates, regenerates, and opens a PR | Select a published month and click **Run workflow** | Current code pushed to GitHub | A PR appears, or an audit artifact explains the failure. |
 | Add Supabase raw archive | Upload each original AMC file plus its manifest and checksum | Create/select a Supabase project and add service credentials as GitHub secrets | First manual workflow proven | Confirm one month can be uploaded and downloaded with matching hashes. |
 | Add monthly schedule | Re-run publication checks until the month is complete | Choose the check date/time and notification preference | Manual GitHub run stable | Scheduled run either opens one PR or reports no change. |
-| Enable the weekday EOD schedule | Add a weekday trigger while retaining manual dispatch and all publication gates | Confirm the run time; current recommendation is 9:30 PM IST | First live EOD refresh proven | Review the first five scheduled runs, including a holiday or duplicate no-op. |
 | Show EOD freshness clearly | Display the market-data date and a stale-data warning without converting missing prices to zero | Confirm the stale-age threshold | First live EOD refresh proven | Verify the date and warning behavior on desktop and mobile. |
 
 ## Human-only decisions
