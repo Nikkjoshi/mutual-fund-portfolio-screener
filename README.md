@@ -202,3 +202,12 @@ python3 build_daily_eod_market_data.py --date 2026-12-08 --lookback-days 0
 `ltp` is the exchange's final `LastPric` value. Market cap uses `ClsPric`, the
 official closing price. A failed or incomplete download exits non-zero without
 replacing the last good `daily_eod_market_data.js` snapshot.
+
+The manual GitHub workflow **Refresh daily EOD market data** runs the focused
+EOD tests, builds a candidate snapshot in an isolated staging directory, and
+applies the same date, coverage, and unmatched-ISIN publication gates. It
+retains the official exchange files, manifest, and run log as a 30-day workflow
+artifact. When a newer valid trading day exists, it opens a review pull request
+containing only `daily_eod_market_data.js` and `market-data/manifest.json`.
+Duplicate dates, holidays, and unchanged data finish without opening a pull
+request. The workflow is manual until its live feedback loop has been proven.

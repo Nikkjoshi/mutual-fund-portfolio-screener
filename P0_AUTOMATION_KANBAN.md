@@ -21,6 +21,7 @@ first GitHub feedback loop.
 | P0-04 Cloud-safe mode | Code | `--skip-workbook` removes the desktop spreadsheet dependency. |
 | P0-05 Incremental history | Code | A new month can replace/extend the versioned normalized history. |
 | P0-06 Manual GitHub workflow | Code | A manually selected month is validated and proposed through a pull request. |
+| P0-07 Manual EOD workflow | Code | A manually dispatched workflow stages and validates official NSE/BSE data, retains 30-day audit evidence, and proposes only the two tracked market-data outputs through a review pull request. |
 
 ## Ready next
 
@@ -29,7 +30,7 @@ first GitHub feedback loop.
 | Run the first GitHub refresh | GitHub downloads, validates, regenerates, and opens a PR | Select a published month and click **Run workflow** | Current code pushed to GitHub | A PR appears, or an audit artifact explains the failure. |
 | Add Supabase raw archive | Upload each original AMC file plus its manifest and checksum | Create/select a Supabase project and add service credentials as GitHub secrets | First manual workflow proven | Confirm one month can be uploaded and downloaded with matching hashes. |
 | Add monthly schedule | Re-run publication checks until the month is complete | Choose the check date/time and notification preference | Manual GitHub run stable | Scheduled run either opens one PR or reports no change. |
-| Add daily market-data workflow | Refresh EOD data independently of monthly holdings | Confirm preferred post-market run time | Existing market-data generator | One trading-day PR with coverage report. |
+| Prove the first live EOD refresh | Run the manual workflow, inspect its artifact and PR, and verify production after merge | Review and merge the generated pull request | Manual EOD workflow | One trading-day update reaches Cloudflare and a duplicate rerun opens no PR. |
 
 ## Human-only decisions
 
