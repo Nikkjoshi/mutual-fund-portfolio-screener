@@ -16,6 +16,7 @@ automation:
   report: outputs/refresh/monthly-YYYY-MM/refresh_report.json
   cloud_mode: Add --skip-workbook to run the data path without the desktop Excel exporter
   monthly_workflow: .github/workflows/refresh_monthly_portfolios.yml
+  daily_eod_workflow: .github/workflows/refresh_daily_eod_market_data.yml
   operating_board: P0_AUTOMATION_KANBAN.md
   canonical_history: data/normalized_holdings.json
 
