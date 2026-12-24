@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate the scheme holdings history used by the static website.
 
-Input: the consolidated holdings workbook.
+Input: normalized holdings JSON (preferred) or the consolidated holdings workbook.
 Output: stocks-to-read-ui/scheme_holdings_data.json and a local-file JavaScript fallback.
-Run: python3 stocks-to-read-ui/generate_scheme_holdings_data.py INPUT.xlsx OUTPUT.json
+Run: python3 stocks-to-read-ui/generate_scheme_holdings_data.py INPUT.json OUTPUT.json
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def clean_quantity(value: Any) -> int | float | None:
     return int(number) if number.is_integer() else number
 
 
-def build_dataset(
+def build_dataset_from_workbook(
     workbook_path: Path,
     generated_at: datetime | None = None,
 ) -> dict[str, Any]:
@@ -108,6 +108,65 @@ def build_dataset(
     }
 
 
+def build_dataset_from_normalized(
+    normalized_path: Path,
+    generated_at: datetime | None = None,
+) -> dict[str, Any]:
+    model = json.loads(normalized_path.read_text(encoding="utf-8"))
+    months = sorted(model["months"])
+    matrix = model["matrix"]
+    schemes: dict[str, dict[str, Any]] = {}
+
+    for definition in model["scheme_definitions"]:
+        rows = [
+            row for row in matrix if row["scheme_key"] == definition["key"]
+        ]
+        available_months = [
+            month
+            for month in months
+            if any(
+                clean_quantity(row["quantities"].get(month)) is not None
+                for row in rows
+            )
+        ]
+        holdings = [
+            {
+                "name": str(row.get("security") or "").strip(),
+                "isin": str(row.get("isin") or "").strip(),
+                "industry": str(row.get("industry") or "").strip(),
+                "quantities": {
+                    month: clean_quantity(row["quantities"].get(month))
+                    for month in months
+                },
+            }
+            for row in rows
+            if row.get("security") and row.get("isin")
+        ]
+        holdings.sort(key=lambda item: item["name"].casefold())
+        schemes[definition["output_name"]] = {
+            "displayName": definition["display_name"],
+            "availableMonths": available_months,
+            "holdings": holdings,
+        }
+
+    timestamp = generated_at or datetime.now(timezone.utc)
+    return {
+        "source": model.get("source", "small_cap_holdings.xlsx"),
+        "generatedAt": timestamp.astimezone(timezone.utc).isoformat(),
+        "months": months,
+        "schemes": schemes,
+    }
+
+
+def build_dataset(
+    source_path: Path,
+    generated_at: datetime | None = None,
+) -> dict[str, Any]:
+    if source_path.suffix.lower() == ".json":
+        return build_dataset_from_normalized(source_path, generated_at)
+    return build_dataset_from_workbook(source_path, generated_at)
+
+
 def write_dataset(payload: dict[str, Any], output_path: Path) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     compact_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -122,11 +181,11 @@ def write_dataset(payload: dict[str, Any], output_path: Path) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("workbook", type=Path)
+    parser.add_argument("holdings_source", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
 
-    payload = build_dataset(args.workbook)
+    payload = build_dataset(args.holdings_source)
     write_dataset(payload, args.output)
     print(
         f"Generated {len(payload['schemes'])} schemes across "

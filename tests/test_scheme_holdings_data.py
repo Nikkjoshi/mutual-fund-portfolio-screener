@@ -1,5 +1,6 @@
 import datetime as dt
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -92,6 +93,30 @@ class SchemeHoldingsDataTests(unittest.TestCase):
                 "window.SCHEME_HOLDINGS_DATA = {"
             )
         )
+
+    def test_normalized_input_matches_workbook_input(self):
+        normalized = Path(self.folder.name) / "normalized.json"
+        normalized.write_text(
+            json.dumps({
+                "source": "small_cap_holdings.xlsx",
+                "months": ["2026-09", "2026-10", "2026-11"],
+                "scheme_definitions": [
+                    {"key": "trust", "output_name": "TRUSTMF", "display_name": "TRUSTMF Small Cap Fund"},
+                    {"key": "carnelian", "output_name": "Carnelian", "display_name": "Carnelian Small Cap Fund"},
+                ],
+                "matrix": [
+                    {"scheme_key": "trust", "security": "Unchanged Limited", "isin": "INE000000001", "industry": "Banks", "quantities": {"2026-09": 100, "2026-10": 100, "2026-11": 125}},
+                    {"scheme_key": "trust", "security": "Exited Limited", "isin": "INE000000002", "industry": "Industrials", "quantities": {"2026-09": 50, "2026-10": 0, "2026-11": 0}},
+                    {"scheme_key": "carnelian", "security": "Launch Limited", "isin": "INE000000003", "industry": "Finance", "quantities": {"2026-09": None, "2026-10": None, "2026-11": 75}},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        payload = gh.build_dataset(
+            normalized,
+            dt.datetime(2026, 12, 14, tzinfo=dt.timezone.utc),
+        )
+        self.assertEqual(payload, self.payload)
 
 
 if __name__ == "__main__":
