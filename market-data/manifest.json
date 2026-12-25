@@ -1,24 +1,40 @@
 {
-  "asOf": "2026-12-23",
-  "generatedAt": "2026-12-24T15:34:13+05:30",
+  "asOf": "2026-12-24",
+  "generatedAt": "2026-12-25T08:42:09+05:30",
   "coverage": {
-    "requested": 289,
-    "priced": 288,
-    "nse": 287,
+    "requested": 443,
+    "priced": 440,
+    "nse": 439,
     "bseFallback": 1,
-    "marketCap": 288,
-    "unmatchedCount": 1,
+    "marketCap": 440,
+    "unmatchedCount": 3,
     "unmatched": [
       {
-        "isin": "INE572A01036",
-        "name": "JB Chemicals & Pharmaceuticals Limited"
-      }
-    ],
-    "knownUnmatchedCount": 1,
-    "knownUnmatched": [
+        "isin": "INE294B20019",
+        "name": "SML MAHINDRA LIMITED RTS OFF 3506 INR ** #"
+      },
       {
         "isin": "INE572A01036",
         "name": "JB Chemicals & Pharmaceuticals Limited"
+      },
+      {
+        "isin": "INE934C01018",
+        "name": "Dr Agarwal's Eye Hospital Ltd."
+      }
+    ],
+    "knownUnmatchedCount": 3,
+    "knownUnmatched": [
+      {
+        "isin": "INE294B20019",
+        "name": "SML MAHINDRA LIMITED RTS OFF 3506 INR ** #"
+      },
+      {
+        "isin": "INE572A01036",
+        "name": "JB Chemicals & Pharmaceuticals Limited"
+      },
+      {
+        "isin": "INE934C01018",
+        "name": "Dr Agarwal's Eye Hospital Ltd."
       }
     ],
     "unexpectedUnmatchedCount": 0,
@@ -27,28 +43,28 @@
   "sources": [
     {
       "key": "nseBhavcopy",
-      "url": "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261223_F_0000.csv.zip",
-      "path": "market-data/raw/2026-12-23/BhavCopy_NSE_CM_0_0_0_20261223_F_0000.csv.zip",
-      "bytes": 209284,
-      "sha256": "87143fed8d1f0cfdc44fe97ddb7cc4d231dd5696ee14af0c7dbf75589e0a197f"
+      "url": "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261224_F_0000.csv.zip",
+      "path": "market-data/raw/2026-12-24/BhavCopy_NSE_CM_0_0_0_20261224_F_0000.csv.zip",
+      "bytes": 208338,
+      "sha256": "cb5b55f2e820c7fe443af3c3f79848646e390c0313200d2c43e648cb04d8ee52"
     },
     {
       "key": "bseBhavcopy",
-      "url": "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261223_F_0000.CSV",
-      "path": "market-data/raw/2026-12-23/BhavCopy_BSE_CM_0_0_0_20261223_F_0000.CSV",
-      "bytes": 855464,
-      "sha256": "74ea72b8550a45f77f92e59b9cb71d7c5ef626cf573936b30948c355f8e6f356"
+      "url": "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261224_F_0000.CSV",
+      "path": "market-data/raw/2026-12-24/BhavCopy_BSE_CM_0_0_0_20261224_F_0000.CSV",
+      "bytes": 859726,
+      "sha256": "3b4f8da24a8e6dfd5bcac6e8147a31e4d008cf7a218794c08412f5a9d0628331"
     },
     {
       "key": "securityMaster",
-      "url": "https://nsearchives.nseindia.com/content/cm/interop/NSE_CM_security_23122026.csv.gz",
-      "path": "market-data/raw/2026-12-23/NSE_CM_security_23122026.csv.gz",
-      "bytes": 1581091,
-      "sha256": "3826cdc791f8f429464c3e057a747ca05ef4dbef835c2c31c8a889c0ea0141fc"
+      "url": "https://nsearchives.nseindia.com/content/cm/interop/NSE_CM_security_24122026.csv.gz",
+      "path": "market-data/raw/2026-12-24/NSE_CM_security_24122026.csv.gz",
+      "bytes": 1586697,
+      "sha256": "2715fc6333d28405b7f2a3b93d3e794a5c1f0dc24d3633706d637501842c868b"
     }
   ],
   "newerDatesNotReady": [
-    "2026-12-24: HTTP 404 from https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261224_F_0000.csv.zip: <!DOCTYPE html>\r\n<html lang=\"en\">\r\n\r\n<head>\r\n    <meta charset=\"UTF-8\">\r\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n    <meta http-equiv=\"Content-Type\" content=\"text/h"
+    "2026-12-25: HTTP 404 from https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261225_F_0000.csv.zip: <!DOCTYPE html>\r\n<html lang=\"en\">\r\n\r\n<head>\r\n    <meta charset=\"UTF-8\">\r\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n    <meta http-equiv=\"Content-Type\" content=\"text/h"
   ],
   "output": "stocks-to-read-ui/daily_eod_market_data.js"
 }

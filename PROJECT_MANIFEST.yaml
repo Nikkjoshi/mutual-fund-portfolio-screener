@@ -28,6 +28,11 @@ pipeline:
     file: download_monthly_portfolios.py
     input: Portfolio month and optional fund
     output: Original AMC workbooks and monthly audit manifest under downloads/
+    adapters:
+      - download_lic_boi_union_portfolios.py
+      - download_absl_dsp_portfolios.py
+      - download_pgim_bandhan_mahindra_portfolios.py
+    archive_reader: read_portfolio_archive.py
 
   - step: 2
     name: Build normalized holdings dataset
@@ -39,7 +44,7 @@ pipeline:
     name: Build optional consolidated holdings workbook
     file: build_consolidated_holdings_workbook.py
     input: Normalized holdings JSON, or complete monthly download folders for backward compatibility
-    output: Human-review Excel workbook with six supported scheme sheets; pre-launch months remain blank
+    output: Human-review Excel workbook with one sheet per configured supported scheme; unavailable history remains blank
     helper: export_holdings_workbook_excel.mjs
 
   - step: 4
@@ -68,6 +73,25 @@ pipeline:
     output: Searchable and filterable browser interface
     behavior: stocks-to-read-ui/portfolio_movement_screener.js
     design: stocks-to-read-ui/portfolio_movement_screener.css
+
+tracking:
+  file: tracking/monthly_disclosure_tracker.xlsx
+  purpose: Track monthly portfolio-disclosure coverage across AMFI-listed mutual fund houses, one scheme per row
+  input: AMFI portfolio-disclosure directory and current scheme coverage
+  sheets: Tracker, Summary, Guide
+  snapshot: "2026-12-24"
+  scheme_expansion_plan: plans/add_small_cap_schemes.md
+  source_registry: data/amc_disclosure_sources.json
+
+scheme_expansion:
+  controller: stage_small_cap_scheme_expansion.py
+  purpose: Validate additional small-cap schemes against existing canonical history without publishing
+  input: data/normalized_holdings.json plus official AMC disclosures for August-November 2026
+  output: outputs/small-cap-expansion/normalized_holdings.json, site/, downloads/, and scheme_expansion_report.json
+  validation: tests/test_small_cap_expansion.py
+  source_map: plans/t01_disclosure_source_map.md
+  bandhan_decision: docs/decisions/2026-12-25-defer-bandhan-small-cap.md
+  market_data_coverage_decision: docs/decisions/2026-12-25-expanded-market-data-coverage.md
 
 important_rules:
   - Original AMC files under downloads/ are the immutable raw source.

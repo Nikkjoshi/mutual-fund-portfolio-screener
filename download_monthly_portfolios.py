@@ -33,6 +33,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Iterable
 
+# Adapter factories receive this module so CLI and imported use share the same
+# exception classes without circular imports.
+sys.modules.setdefault("download_monthly_portfolios", sys.modules[__name__])
+
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -442,6 +446,15 @@ class Carnelian(Adapter):
 ADAPTERS: list[Adapter] = [Invesco(), ITI(), Bandhan(), Trust(), Helios(), Abakkus(), Carnelian()]
 
 
+def register_additional_adapters() -> None:
+    from download_lic_boi_union_portfolios import build_adapters as standard
+    from download_absl_dsp_portfolios import build_adapters as archives
+    from download_pgim_bandhan_mahindra_portfolios import build_adapters as remaining
+    additions = standard(sys.modules[__name__]) + archives(sys.modules[__name__]) + remaining(sys.modules[__name__])
+    replacements = {a.key for a in additions}
+    ADAPTERS[:] = [a for a in ADAPTERS if a.key not in replacements] + additions
+
+
 def run_one(http: Http, adapter: Adapter, month_value: str, output: Path, dry_run: bool) -> Result:
     year, month = month_parts(month_value)
     try:
@@ -458,10 +471,20 @@ def run_one(http: Http, adapter: Adapter, month_value: str, output: Path, dry_ru
             return result
         data, final_url, _ = http.request(candidate.url)
         name = filename_from(dataclasses.replace(candidate, url=final_url))
-        validate_workbook(data, name)
+        if Path(name).suffix.lower() == ".zip":
+            from read_portfolio_archive import read_workbook_bytes
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="validate-amc-archive-") as folder:
+                archive = Path(folder) / name
+                archive.write_bytes(data)
+                read_workbook_bytes(archive, adapter.key, None)
+        else:
+            validate_workbook(data, name)
         fund_dir = output / month_value / adapter.key
         fund_dir.mkdir(parents=True, exist_ok=True)
         destination = fund_dir / name
+        if destination.exists() and destination.read_bytes() != data:
+            destination = fund_dir / f"{Path(name).stem}-{hashlib.sha256(data).hexdigest()[:12]}{Path(name).suffix}"
         destination.write_bytes(data)
         # Keep the stable public AMC URL in the manifest. Some hosts redirect
         # to short-lived signed blob URLs that are unsuitable as provenance.
@@ -485,6 +508,11 @@ def write_manifest(
     folder = output / month_value
     folder.mkdir(parents=True, exist_ok=True)
     manifest = folder / ("manifest.dry-run.json" if dry_run else "manifest.json")
+    if manifest.exists():
+        previous = json.loads(manifest.read_text(encoding="utf-8"))
+        incoming = {r.fund for r in results}
+        retained = [Result(**r) for r in previous.get("results", []) if r["fund"] not in incoming]
+        results = retained + results
     payload = {
         "requested_month": month_value,
         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -554,6 +582,7 @@ def print_summary(month_value: str, results: list[Result], manifest: Path) -> No
 
 
 def main(argv: list[str] | None = None) -> int:
+    register_additional_adapters()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--month", default=previous_month(), help="portfolio month, YYYY-MM (default: previous month)")
     parser.add_argument("--fund", choices=["all"] + [a.key for a in ADAPTERS], default="all")

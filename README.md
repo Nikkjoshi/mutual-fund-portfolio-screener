@@ -17,6 +17,7 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 | `run_data_refresh.py` | Runs the monthly pipeline safely and reports whether new UI data is ready. |
 | `data/normalized_holdings.json` | Versioned machine history used by incremental GitHub refreshes. |
 | `P0_AUTOMATION_KANBAN.md` | Shows completed work, dependencies, human decisions, and next feedback loops. |
+| `tracking/monthly_disclosure_tracker.xlsx` | Tracks monthly disclosure coverage by fund house and scheme. |
 
 The website loads the monthly portfolio-movement dataset and the daily EOD market dataset, joining them by ISIN.
 
@@ -67,11 +68,23 @@ portfolio disclosure and record exactly where it came from. It tracks:
 
 - Invesco India Smallcap Fund
 - ITI Small Cap Fund
-- Bandhan Small Cap Fund
 - TRUSTMF Small Cap Fund
 - Helios Small Cap Fund
 - Abakkus Small Cap Fund
 - Carnelian Small Cap Fund
+- LIC MF Small Cap Fund
+- Bank of India Small Cap Fund
+- Union Small Cap Fund
+- Mahindra Manulife Small Cap Fund
+- PGIM India Small Cap Fund
+- DSP Small Cap Fund
+- Aditya Birla Sun Life Small Cap Fund
+
+The seven added schemes are validated from `2026-08` through `2026-11`. Their
+earlier history remains unavailable rather than zero, and their launch months
+are preserved separately from the coverage start. Bandhan Small Cap Fund
+remains excluded because its official dated posts do not expose a reliable
+public workbook anchor.
 
 ## Run it
 
@@ -109,6 +122,20 @@ adapter breaks, add `--strict`:
 python3 download_monthly_portfolios.py --month 2026-11 --strict
 ```
 
+## Track coverage across fund houses
+
+Use `tracking/monthly_disclosure_tracker.xlsx` to pick the next fund house or
+scheme and track it through to completion. The workbook has one row per scheme,
+so a fund house can expand into as many scheme rows as needed.
+
+- **Tracker:** all 59 AMFI-listed fund houses, with monthly links, category
+  columns, status, blockers, and month coverage.
+- **Summary:** live counts by status and category.
+- **Guide:** how to add a scheme and what `Done` means.
+
+`Done` means the scheme's monthly files download, normalize, and pass
+validation. It does not mean every scheme from that fund house is covered.
+
 ## Status meanings
 
 - `downloaded`: a real Excel file was downloaded and its signature validated.
@@ -121,10 +148,10 @@ should not look like a broken scraper, and a broken scraper must never look like
 
 Bandhan is intentionally matched at the **Small Cap scheme** level. Its generic
 Portfolio Summary page sometimes shows a newer debt workbook, which is not a
-valid substitute. Bandhan currently publishes the scheme post in a public CMS
-but hides the workbook attachment behind an encrypted browser service. If the
-scheme post exists but the attachment cannot be resolved, the adapter reports
-`source_error` rather than downloading the wrong workbook.
+valid substitute. Official dated Bandhan posts return HTTP 200 but expose no
+public workbook anchor, and the encrypted browser attachment service remains
+unresolved. If the scheme post exists but a public workbook cannot be resolved,
+the adapter reports `source_error` rather than downloading the wrong workbook.
 
 ## Next milestone
 
@@ -152,14 +179,14 @@ python3 build_consolidated_holdings_workbook.py \
   --normalized-input outputs/normalized_holdings.json
 ```
 
-The workbook contains one checking sheet for each supported fund:
-`Invesco`, `ITI`, `TRUSTMF`, `Helios`, `Abakkus`, and `Carnelian`. Each sheet lists the
-security name, current ISIN, industry, and raw monthly quantities. A zero
-holding displays as a dash. Months before a scheme launched remain blank and
-are not treated as zero holdings. The workbook does not contain previous-ISIN notes,
+The workbook contains one checking sheet for each configured supported
+scheme. Each sheet lists the security name, current ISIN, industry, and raw
+monthly quantities. A zero holding displays as a dash. Months before a scheme
+launched or before its validated coverage start remain blank and are not
+treated as zero holdings. The workbook does not contain previous-ISIN notes,
 review notes, quantity-change calculations, or change-type classifications;
-those belong in the later screening layer. Bandhan remains excluded until its
-encrypted workbook attachment can be resolved reliably.
+those belong in the later screening layer. Bandhan remains excluded until a
+reliable public workbook acquisition path is available.
 
 The builder reads the original files without editing them. Same-name securities
 whose ISIN changes are retained as one row and flagged for corporate-action
@@ -214,3 +241,9 @@ workflow supports manual dispatch and a Monday-Friday schedule at 9:45 PM IST
 (16:15 UTC). It keeps at most one open `automation/eod-*` pull request, and
 scheduled-run verification remains pending until the first five runs, including
 a holiday or duplicate no-op, are reviewed.
+
+Known source-to-exchange ISIN aliases (for example the S.P. Apparels source ISIN
+mapped to its current exchange ISIN) and explicitly known unmatched securities
+are recorded in the generated methodology and manifest coverage audit. Known
+unmatched securities keep null prices rather than invented values. See
+`docs/decisions/2026-12-25-expanded-market-data-coverage.md`.

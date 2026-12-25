@@ -1,0 +1,68 @@
+{
+  "checked_on": "2026-12-24",
+  "purpose": "Reusable official AMC disclosure entry points; scheme selectors are separate from AMC discovery so later categories can reuse the source.",
+  "amcs": [
+    {
+      "key": "lic", "name": "LIC Mutual Fund",
+      "landing_page": "https://www.licmf.com/downloads/monthly-portfolio",
+      "endpoint": "https://www.licmf.com/downloads/portfolio-files",
+      "method": "POST form; select scheme_code, fund_name, type, month and year; parse returned HTML anchors",
+      "adapter_module": "download_lic_boi_union_portfolios.py", "recurring_discovery": "implemented",
+      "schemes": [{"key": "lic", "name": "LIC MF Small Cap Fund", "source_code": "LEESCF", "sheet": "LEESCF"}]
+    },
+    {
+      "key": "boi", "name": "Bank of India Mutual Fund",
+      "landing_page": "https://www.boimf.in/investor-corner#t2",
+      "endpoint": "https://www.boimf.in/AjaxService.asmx/GetDocuments",
+      "method": "POST JSON monthly-portfolio catalogue; parse document labels and returned URLs; combined workbook holds other schemes",
+      "adapter_module": "download_lic_boi_union_portfolios.py", "recurring_discovery": "implemented",
+      "schemes": [{"key": "boi", "name": "Bank of India Small Cap Fund", "sheet": "YB34"}]
+    },
+    {
+      "key": "union", "name": "Union Mutual Fund",
+      "landing_page": "https://www.unionmf.com/about-us/downloads",
+      "endpoint": "https://www.unionmf.com/api/downloads/documents",
+      "method": "GET public OData catalogue filtered by scheme-specific monthly report title",
+      "adapter_module": "download_lic_boi_union_portfolios.py", "recurring_discovery": "implemented",
+      "schemes": [{"key": "union", "name": "Union Small Cap Fund", "sheet": "Small Cap"}]
+    },
+    {
+      "key": "absl", "name": "Aditya Birla Sun Life Mutual Fund",
+      "landing_page": "https://mutualfund.adityabirlacapital.com/forms-and-downloads/portfolio",
+      "method": "Discover Monthly Portfolio accordion API from landing page; match month label and preserve returned ZIP; combined XLS holds other schemes",
+      "adapter_module": "download_absl_dsp_portfolios.py", "recurring_discovery": "implemented",
+      "schemes": [{"key": "absl", "name": "Aditya Birla Sun Life Small Cap Fund", "sheet": "BSLTA1"}]
+    },
+    {
+      "key": "dsp", "name": "DSP Mutual Fund",
+      "landing_page": "https://www.dspim.com/mandatory-disclosures/portfolio-disclosures",
+      "method": "GET Month End Portfolio Disclosures HTML; match month-labelled ZIP anchor; select equity workbook by sheet and title",
+      "adapter_module": "download_absl_dsp_portfolios.py", "recurring_discovery": "implemented",
+      "schemes": [{"key": "dsp", "name": "DSP Small Cap Fund", "sheet": "SMALLCAP"}]
+    },
+    {
+      "key": "pgim", "name": "PGIM India Mutual Fund",
+      "landing_page": "https://www.pgimindia.com/mutual-funds/disclosures/Portfolios/Monthly-Portfolio",
+      "endpoint": "https://www.pgimindia.com/api/v1/brochure/published/disclosure",
+      "method": "POST public plaintext disclosure catalogue; select exact scheme and month; use returned public XLSX path",
+      "adapter_module": "download_pgim_bandhan_mahindra_portfolios.py", "recurring_discovery": "implemented",
+      "schemes": [{"key": "pgim", "name": "PGIM India Small Cap Fund", "sheet": "Small Cap"}]
+    },
+    {
+      "key": "mahindra", "name": "Mahindra Manulife Mutual Fund",
+      "landing_page": "https://www.mahindramanulife.com/downloads",
+      "endpoint": "https://investorapi.mahindramanulife.com/api/v1/web/preLogin/downloads",
+      "method": "GET official downloads catalogue; decrypt base64/AES-256-CBC JSON payload; navigate MANDATORY DISCLOSURES > Portfolio Disclosure > Monthly Portfolio Disclosure > year; select month-labelled xlsx; combined workbook holds other schemes",
+      "adapter_module": "download_pgim_bandhan_mahindra_portfolios.py", "recurring_discovery": "implemented",
+      "schemes": [{"key": "mahindra", "name": "Mahindra Manulife Small Cap Fund", "sheet": "MMF21"}]
+    },
+    {
+      "key": "bandhan", "name": "Bandhan Mutual Fund",
+      "landing_page": "https://bandhanmutual.com/downloads/portfolio-summary/monthly",
+      "method": "Public scheme disclosure page; source currently unavailable to the connector",
+      "adapter_module": "download_pgim_bandhan_mahindra_portfolios.py",
+      "recurring_discovery": "blocked; excluded from supported generated datasets",
+      "schemes": [{"key": "bandhan", "name": "Bandhan Small Cap Fund", "sheet": null}]
+    }
+  ]
+}
