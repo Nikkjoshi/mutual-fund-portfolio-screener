@@ -230,6 +230,18 @@ python3 build_daily_eod_market_data.py --date 2026-12-08 --lookback-days 0
 official closing price. A failed or incomplete download exits non-zero without
 replacing the last good `daily_eod_market_data.js` snapshot.
 
+The GitHub workflow **Refresh daily EOD market data** runs the focused EOD tests,
+builds a candidate snapshot in an isolated staging directory, and applies the
+same date, coverage, and unmatched-ISIN publication gates. It retains the
+official exchange files, manifest, and run log as a 30-day workflow artifact.
+When a newer valid trading day exists, it opens a review pull request containing
+only `daily_eod_market_data.js` and `market-data/manifest.json`. Duplicate
+dates, holidays, and unchanged data finish without opening a pull request. The
+workflow supports manual dispatch and a Monday-Friday schedule at 9:45 PM IST
+(16:15 UTC). It keeps at most one open `automation/eod-*` pull request, and
+scheduled-run verification remains pending until the first five runs, including
+a holiday or duplicate no-op, are reviewed.
+
 Known source-to-exchange ISIN aliases (for example the S.P. Apparels source ISIN
 mapped to its current exchange ISIN) and explicitly known unmatched securities
 are recorded in the generated methodology and manifest coverage audit. Known

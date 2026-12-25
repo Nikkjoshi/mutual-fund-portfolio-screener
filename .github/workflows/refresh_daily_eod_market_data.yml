@@ -1,0 +1,142 @@
+name: Refresh daily EOD market data
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Optional starting date in YYYY-MM-DD; defaults to today in India
+        required: false
+        type: string
+      lookback_days:
+        description: Maximum calendar days to search for a complete trading day
+        required: true
+        default: "10"
+        type: string
+  schedule:
+    # 9:45 PM IST (16:15 UTC), Monday-Friday.
+    - cron: "15 16 * * 1-5"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: daily-eod-market-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TARGET_DATE: ${{ inputs.date }}
+      LOOKBACK_DAYS: ${{ inputs.lookback_days || '10' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run focused EOD tests
+        run: python -m unittest tests.test_daily_eod_market_data -v
+
+      - name: Prepare isolated staging area
+        run: |
+          staging_root="$RUNNER_TEMP/eod-refresh"
+          mkdir -p \
+            "$staging_root/stocks-to-read-ui" \
+            "$staging_root/market-data"
+          cp stocks-to-read-ui/daily_eod_market_data.js \
+            "$staging_root/stocks-to-read-ui/daily_eod_market_data.js"
+          cp market-data/manifest.json \
+            "$staging_root/market-data/manifest.json"
+
+      - name: Download, build, and validate candidate snapshot
+        run: |
+          set -o pipefail
+          staging_root="$RUNNER_TEMP/eod-refresh"
+          args=(
+            --screener-data "$GITHUB_WORKSPACE/stocks-to-read-ui/portfolio_movement_data.js"
+            --output stocks-to-read-ui/daily_eod_market_data.js
+            --manifest market-data/manifest.json
+            --raw-dir market-data/raw
+            --lookback-days "$LOOKBACK_DAYS"
+          )
+          if [[ -n "$TARGET_DATE" ]]; then
+            args+=(--date "$TARGET_DATE")
+          fi
+          (
+            cd "$staging_root"
+            python "$GITHUB_WORKSPACE/build_daily_eod_market_data.py" "${args[@]}"
+          ) 2>&1 | tee "$staging_root/refresh.log"
+
+      - name: Promote validated candidate into the review checkout
+        run: |
+          staging_root="$RUNNER_TEMP/eod-refresh"
+          cp "$staging_root/stocks-to-read-ui/daily_eod_market_data.js" \
+            stocks-to-read-ui/daily_eod_market_data.js
+          cp "$staging_root/market-data/manifest.json" \
+            market-data/manifest.json
+
+          mapfile -t changed_files < <(git diff --name-only)
+          for path in "${changed_files[@]}"; do
+            case "$path" in
+              stocks-to-read-ui/daily_eod_market_data.js|market-data/manifest.json)
+                ;;
+              *)
+                echo "Unexpected tracked output changed: $path" >&2
+                exit 1
+                ;;
+            esac
+          done
+
+      - name: Upload raw sources and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-eod-refresh-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/eod-refresh/market-data/manifest.json
+            ${{ runner.temp }}/eod-refresh/market-data/raw/
+            ${{ runner.temp }}/eod-refresh/refresh.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Open a review pull request when data changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open_eod_prs="$(gh pr list \
+            --base main \
+            --state open \
+            --limit 1000 \
+            --json headRefName \
+            --jq '[.[] | select(.headRefName | startswith("automation/eod-"))] | length')"
+          if [[ "$open_eod_prs" -gt 0 ]]; then
+            echo "An EOD automation pull request is already open; skipping a new proposal."
+            exit 0
+          fi
+
+          git add \
+            stocks-to-read-ui/daily_eod_market_data.js \
+            market-data/manifest.json
+          if git diff --cached --quiet; then
+            echo "No newer market snapshot is available; no pull request is needed."
+            exit 0
+          fi
+
+          as_of="$(python -c 'import json; print(json.load(open("market-data/manifest.json"))["asOf"])')"
+          branch="automation/eod-$as_of-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -m "Refresh EOD market data for $as_of"
+          git push --set-upstream origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "Refresh EOD market data for $as_of" \
+            --body "Automated EOD refresh from official NSE and BSE files. Review the retained artifact's source hashes, coverage, and unmatched ISINs before merging. Cloudflare deploys only after this pull request reaches main."

@@ -6,10 +6,12 @@ here as work moves from local implementation to GitHub and production.
 
 **Last updated:** 2026-12-24
 
-**Overall status:** D01-D04 are complete. The public repository now enforces a
-pull request and the passing `test` check before `main` changes. D05 is ready.
+**Overall status:** D01-D05 are complete and D06 is in verification. The public
+repository now enforces a pull request and the passing `test` check before
+`main` changes. The weekday EOD workflow is scheduled; review the first five
+scheduled runs before marking D06 done.
 
-**Current priority:** Prove one live EOD refresh
+**Current priority:** Verify the weekday EOD schedule (D06) and prove the first monthly GitHub refresh (M01)
 
 ## Status legend
 
@@ -53,7 +55,7 @@ relative to the shared target and any later release boundary.
 
 ```text
 D01 Publish foundation [DONE] ─┐
-D02 EOD safety gates [DONE] ───┼── D04 Manual EOD workflow ── D05 Live proof ── D06 Daily schedule
+D02 EOD safety gates [DONE] ───┼── D04 Manual EOD workflow ── D05 Live proof [DONE] ── D06 Daily schedule [VERIFY]
 D03 Practical guardrails [DONE] ──┘                         └──────────── D07 Freshness warning
 
 D01 ── M01 First monthly run ── M02 E2E fixtures ── M03 Monthly schedule
@@ -69,8 +71,8 @@ M01 + Supabase credentials ── S01 Raw-file archive
 | D02 | P0 | Add EOD publication safety gates | `DONE` | `RELEASED` | None | [PR #2](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/2) merged as `5b80f3e7`; 15/15 focused tests, 42/42 combined local tests, the integrated GitHub `test` check, and the [Cloudflare production build](https://dash.cloudflare.com/f991edfa9240f6cc56e7ffb866123915/workers/services/view/mutual-fund-portfolio-screener/production/builds/2696e047-c29f-4eb4-8c92-62da219565c1) passed. |
 | D03 | P0 | Adopt practical automation guardrails | `DONE` | `N/A` | None | Public `main` now requires a pull request, an up-to-date passing `test` check, and resolved conversations; force pushes and deletion are blocked, including for admins. |
 | D04 | P0 | Deliver the manual EOD workflow | `DONE` | `RELEASED` | None | [PR #3](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/3) merged as `3ad95464`; local tests, GitHub validation, post-merge push validation, and workflow activation passed. |
-| D05 | P0 | Prove one live EOD refresh | `READY` | `NOT STARTED` | None | Run the GitHub workflow, review its artifact and PR, merge it, and verify the Cloudflare website date. |
-| D06 | P0 | Enable the weekday EOD schedule | `BLOCKED` | `NOT STARTED` | D05, run-time decision | Recommended initial run time is 9:30 PM IST, Monday-Friday. Review the first five scheduled runs. |
+| D05 | P0 | Prove one live EOD refresh | `DONE` | `RELEASED` | None | [Run 51561623711](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51561623711) validated official 2026-12-23 data; [PR #4](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/4) merged it, production deployment passed, and [run 51562517682](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51562517682) proved a duplicate is a clean no-op with no PR. |
+| D06 | P0 | Enable the weekday EOD schedule | `VERIFY` | `RELEASED` | None | Weekday schedule at 9:45 PM IST (16:15 UTC), Monday-Friday, with manual dispatch retained, default scheduled lookback handling, and a guard that keeps at most one open `automation/eod-*` pull request. Review the first five scheduled runs, including a holiday or duplicate no-op, before marking done. |
 | D07 | P1 | Show market-data freshness clearly | `BLOCKED` | `NOT STARTED` | D05 | Add a prominent EOD date and stale-data warning without representing missing prices as zero. |
 | M01 | P1 | Prove the first monthly GitHub refresh | `READY` | `NOT STARTED` | None | Select a known published month and confirm a review PR or actionable audit failure after the P0 daily EOD path reaches its next safe pause. |
 | M02 | P1 | Add representative monthly end-to-end fixtures | `BLOCKED` | `NOT STARTED` | M01 | Use findings from the first cloud run to cover the most important AMC formats and failure modes. |
@@ -92,6 +94,7 @@ manual EOD workflow feedback loop.
 | Manual monthly workflow | `DONE` | The active `Refresh monthly portfolios` workflow is available on GitHub `main`; its first live run remains M01. |
 | Project test suite | `DONE` | The combined local D01+D02 tree passed all 42 declared tests in a dependency-complete temporary environment on 2026-12-24. |
 | Live-source EOD probe | `DONE` | Isolated refresh selected 2026-12-22 and priced 288/289 securities without changing repository data. |
+| Live EOD refresh proof | `DONE` | [Run 51561623711](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51561623711) validated official 2026-12-23 data; [PR #4](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/4) merged it, production deployment passed, and [run 51562517682](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51562517682) proved a duplicate is a clean no-op with no PR. |
 
 ## Task details and acceptance
 
@@ -178,7 +181,8 @@ manual EOD workflow feedback loop.
   - Review source hashes, coverage, and unmatched ISINs in the artifact.
   - Merge a passing PR and confirm the new website EOD date.
   - Run the workflow again and confirm it creates no duplicate PR.
-- **Blocked by:** D04.
+- **Blocked by:** None; completed through merged PR #4 and successful live
+  production verification.
 
 ### D06 — Enable the weekday EOD schedule
 
@@ -193,7 +197,8 @@ manual EOD workflow feedback loop.
   - Preserve the last good snapshot on every failure.
   - Make holiday and duplicate-date runs successful no-ops.
   - Review the first five scheduled runs before marking the task done.
-- **Blocked by:** D05 and confirmation of the preferred run time.
+- **Blocked by:** None; the weekday schedule is enabled on `main` at 9:45 PM
+  IST (16:15 UTC). Review the first five scheduled runs before marking done.
 
 ### D07 — Show market-data freshness clearly
 
@@ -296,3 +301,5 @@ artifact, or production verification that supports the change.
 | 2026-12-24 | D03 | `DONE` | `DONE` | Repository became public; GitHub protection now requires a PR and passing `test` check on `main`, so the temporary process-only workaround was retired. |
 | 2026-12-24 | D04 | `READY` | `DONE` | PR #3 merged as `3ad95464`; validation and post-merge workflow activation passed. |
 | 2026-12-24 | D05 | `BLOCKED` | `READY` | D04 is shipped; the first live EOD refresh is the next feedback loop. |
+| 2026-12-24 | D05 | `READY` | `DONE` | PR #4 merged after run 51561623711 validated official 2026-12-23 data; production deployment passed and run 51562517682 confirmed a duplicate no-op. |
+| 2026-12-24 | D06 | `BLOCKED` | `VERIFY` | Weekday schedule at 9:45 PM IST (16:15 UTC) enabled through PR #6; review the first five scheduled runs. |
