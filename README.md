@@ -68,11 +68,23 @@ portfolio disclosure and record exactly where it came from. It tracks:
 
 - Invesco India Smallcap Fund
 - ITI Small Cap Fund
-- Bandhan Small Cap Fund
 - TRUSTMF Small Cap Fund
 - Helios Small Cap Fund
 - Abakkus Small Cap Fund
 - Carnelian Small Cap Fund
+- LIC MF Small Cap Fund
+- Bank of India Small Cap Fund
+- Union Small Cap Fund
+- Mahindra Manulife Small Cap Fund
+- PGIM India Small Cap Fund
+- DSP Small Cap Fund
+- Aditya Birla Sun Life Small Cap Fund
+
+The seven added schemes are validated from `2026-08` through `2026-11`. Their
+earlier history remains unavailable rather than zero, and their launch months
+are preserved separately from the coverage start. Bandhan Small Cap Fund
+remains excluded because its official dated posts do not expose a reliable
+public workbook anchor.
 
 ## Run it
 
@@ -136,10 +148,10 @@ should not look like a broken scraper, and a broken scraper must never look like
 
 Bandhan is intentionally matched at the **Small Cap scheme** level. Its generic
 Portfolio Summary page sometimes shows a newer debt workbook, which is not a
-valid substitute. Bandhan currently publishes the scheme post in a public CMS
-but hides the workbook attachment behind an encrypted browser service. If the
-scheme post exists but the attachment cannot be resolved, the adapter reports
-`source_error` rather than downloading the wrong workbook.
+valid substitute. Official dated Bandhan posts return HTTP 200 but expose no
+public workbook anchor, and the encrypted browser attachment service remains
+unresolved. If the scheme post exists but a public workbook cannot be resolved,
+the adapter reports `source_error` rather than downloading the wrong workbook.
 
 ## Next milestone
 
@@ -167,14 +179,14 @@ python3 build_consolidated_holdings_workbook.py \
   --normalized-input outputs/normalized_holdings.json
 ```
 
-The workbook contains one checking sheet for each supported fund:
-`Invesco`, `ITI`, `TRUSTMF`, `Helios`, `Abakkus`, and `Carnelian`. Each sheet lists the
-security name, current ISIN, industry, and raw monthly quantities. A zero
-holding displays as a dash. Months before a scheme launched remain blank and
-are not treated as zero holdings. The workbook does not contain previous-ISIN notes,
+The workbook contains one checking sheet for each configured supported
+scheme. Each sheet lists the security name, current ISIN, industry, and raw
+monthly quantities. A zero holding displays as a dash. Months before a scheme
+launched or before its validated coverage start remain blank and are not
+treated as zero holdings. The workbook does not contain previous-ISIN notes,
 review notes, quantity-change calculations, or change-type classifications;
-those belong in the later screening layer. Bandhan remains excluded until its
-encrypted workbook attachment can be resolved reliably.
+those belong in the later screening layer. Bandhan remains excluded until a
+reliable public workbook acquisition path is available.
 
 The builder reads the original files without editing them. Same-name securities
 whose ISIN changes are retained as one row and flagged for corporate-action
@@ -217,3 +229,9 @@ python3 build_daily_eod_market_data.py --date 2026-12-08 --lookback-days 0
 `ltp` is the exchange's final `LastPric` value. Market cap uses `ClsPric`, the
 official closing price. A failed or incomplete download exits non-zero without
 replacing the last good `daily_eod_market_data.js` snapshot.
+
+Known source-to-exchange ISIN aliases (for example the S.P. Apparels source ISIN
+mapped to its current exchange ISIN) and explicitly known unmatched securities
+are recorded in the generated methodology and manifest coverage audit. Known
+unmatched securities keep null prices rather than invented values. See
+`docs/decisions/2026-12-25-expanded-market-data-coverage.md`.

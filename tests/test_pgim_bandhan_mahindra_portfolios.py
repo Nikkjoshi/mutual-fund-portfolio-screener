@@ -4,9 +4,13 @@ Input: fake public HTTP catalogue/page responses. Output: unittest results.
 Run: python3 -m unittest discover -s tests -p test_pgim_bandhan_mahindra_portfolios.py
 """
 
+import base64
 import copy
 import json
 import unittest
+
+from cryptography.hazmat.primitives import padding
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 import download_monthly_portfolios as base
 from download_pgim_bandhan_mahindra_portfolios import build_adapters
@@ -17,13 +21,49 @@ SECTIONS = {"data": [{"Header": "Portfolios", "HeaderId": 2, "Sections": [
 ENTRY = {"title": "PGIM INDIA SMALL CAP FUND Nov 2026", "year": "2026", "month": "November",
          "displayStatus": True,
          "pdfPath": "https://www.pgimindia.com/api/v1/brochure/about-us/image/PGIM INDIA SMALL CAP FUND Nov 2026.xlsx"}
+MAHINDRA_FILES = [
+    {"title": "Monthly Portfolio Disclosure - August, 2026", "status": 1,
+     "fileUrl": "https://mahindramanulife.com/uploads/download/aug.xlsx"},
+    {"title": "Monthly Portfolio Disclosure - September, 2026", "status": 1,
+     "fileUrl": "https://mahindramanulife.com/uploads/download/sep.xlsx"},
+    {"title": "Monthly Portfolio Disclosure - October, 2026", "status": 1,
+     "fileUrl": "https://www.mahindramanulife.com/uploads/download/oct.xlsx"},
+    {"title": "Monthly Portfolio Disclosure - November, 2026", "status": 1,
+     "fileUrl": "https://mahindramanulife.com/uploads/download/nov.xlsx"},
+]
+
+
+def mahindra_response(files=None, include_category=True):
+    categories = [{"categoryName": "Other", "status": 1, "files": [], "subcategories": []}]
+    if include_category:
+        categories.append({
+            "categoryName": "MANDATORY DISCLOSURES", "status": 1, "files": [], "subcategories": [{
+                "categoryName": "Portfolio Disclosure", "status": 1, "files": [], "subcategories": [{
+                    "categoryName": "Monthly Portfolio Disclosure", "status": 1, "files": [],
+                    "subcategories": [{
+                        "categoryName": "2026", "status": 1, "files": [],
+                        "subcategories": [{"categoryName": "Monthly", "status": 1,
+                                           "files": list(MAHINDRA_FILES if files is None else files),
+                                           "subcategories": []}],
+                    }],
+                }],
+            }],
+        })
+    payload = {"status": 1, "message": "ok", "correlationId": "x", "data": categories}
+    raw = json.dumps(payload).encode()
+    padder = padding.PKCS7(128).padder()
+    padded = padder.update(raw) + padder.finalize()
+    cipher = Cipher(algorithms.AES(b"mahindra2024mahindra2024mahindra"), modes.CBC(b"hasnainsheikh202"))
+    encryptor = cipher.encryptor()
+    return {"payload": base64.b64encode(encryptor.update(padded) + encryptor.finalize()).decode()}
 
 
 class FakeHTTP:
-    def __init__(self, entries=None, page="", sections=None):
+    def __init__(self, entries=None, page="", sections=None, mahindra=None):
         self.sections = SECTIONS if sections is None else sections
         self.response = {"resultInfo": {"resultStatus": "1"}, "data": [
             {"tabName": "Equity", "content": [copy.deepcopy(ENTRY)] if entries is None else entries}]}
+        self.mahindra = mahindra_response() if mahindra is None else mahindra
         self.page = page
         self.calls = []
 
@@ -31,6 +71,10 @@ class FakeHTTP:
         self.calls.append((url, kwargs))
         if url.endswith("/section"):
             return self.sections
+        if url.endswith("/preLogin/downloads"):
+            if isinstance(self.mahindra, Exception):
+                raise self.mahindra
+            return self.mahindra
         return self.response
 
     def text(self, url):
@@ -90,16 +134,40 @@ class PublicAdapterTests(unittest.TestCase):
         with self.assertRaises(base.NotPublished):
             self.adapters["bandhan"].find(FakeHTTP(page=base.SourceError("HTTP 404 from source")), 2026, 11)
 
-    def test_mahindra_catalogue_is_explicit_and_bounded(self):
+    def test_mahindra_official_api_resolves_exact_month(self):
         adapter = self.adapters["mahindra"]
-        for month in range(8, 12):
-            candidate = adapter.find(FakeHTTP(), 2026, month)
-            self.assertTrue(candidate.url.startswith("https://mahindramanulife.com/uploads/download/"))
-            self.assertIn(f"2026-{month:02d}", adapter.supported_months)
-        self.assertEqual(adapter.discovery_mode, "verified_public_url_catalogue")
-        for month in [7, 12]:
-            with self.assertRaisesRegex(base.SourceError, "unverified automated discovery"):
-                adapter.find(FakeHTTP(), 2026, month)
+        expected = {
+            8: "https://mahindramanulife.com/uploads/download/aug.xlsx",
+            9: "https://mahindramanulife.com/uploads/download/sep.xlsx",
+            10: "https://www.mahindramanulife.com/uploads/download/oct.xlsx",
+            11: "https://mahindramanulife.com/uploads/download/nov.xlsx",
+        }
+        for month, url in expected.items():
+            http = FakeHTTP()
+            candidate = adapter.find(http, 2026, month)
+            self.assertEqual(candidate.url, url)
+            self.assertEqual(candidate.title, f"Monthly Portfolio Disclosure - {['', '', '', '', '', '', '', '', 'August', 'September', 'October', 'November'][month]}, 2026")
+            self.assertEqual(http.calls[0][0], adapter.api_url)
+
+    def test_mahindra_missing_month_is_not_published(self):
+        with self.assertRaises(base.NotPublished):
+            self.adapters["mahindra"].find(FakeHTTP(), 2026, 7)
+
+    def test_mahindra_malformed_or_changed_catalogue_is_source_error(self):
+        for http in [
+            FakeHTTP(mahindra={"payload": "not-base64"}),
+            FakeHTTP(mahindra=mahindra_response(include_category=False)),
+            FakeHTTP(mahindra=base.SourceError("network down")),
+        ]:
+            with self.subTest(http=http), self.assertRaises(base.SourceError):
+                self.adapters["mahindra"].find(http, 2026, 11)
+
+    def test_mahindra_rejects_duplicate_and_nonofficial_url(self):
+        duplicate = dict(MAHINDRA_FILES[3], fileUrl="https://mahindramanulife.com/uploads/other.xlsx")
+        for files in [MAHINDRA_FILES + [duplicate],
+                      [dict(MAHINDRA_FILES[3], fileUrl="https://example.com/nov.xlsx")]]:
+            with self.subTest(files=len(files)), self.assertRaises(base.SourceError):
+                self.adapters["mahindra"].find(FakeHTTP(mahindra=mahindra_response(files=files)), 2026, 11)
 
 
 if __name__ == "__main__":

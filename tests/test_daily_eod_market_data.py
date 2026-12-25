@@ -147,6 +147,29 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(payload["coverage"]["knownUnmatched"][0]["isin"], isin)
         self.assertEqual(payload["coverage"]["unexpectedUnmatchedCount"], 0)
 
+    def test_source_isin_alias_uses_current_exchange_isin(self):
+        source_isin = "INE212I01016"
+        exchange_isin = "INE212I01024"
+        files = downloads(
+            [quote(exchange_isin, "NSE", "SPAL", "230.15", "230.15")],
+            [],
+            [{"ISIN": exchange_isin, "IssdCptl": "125694415"}],
+        )
+        payload = gm.build_payload(
+            {source_isin: "SP Apparels Ltd."},
+            gm.dt.date(2026, 12, 8),
+            files,
+            gm.dt.datetime(2026, 12, 8, 18, 0, tzinfo=gm.INDIA_TZ),
+        )
+        self.assertEqual(payload["coverage"]["priced"], 1)
+        security = payload["securities"][source_isin]
+        self.assertEqual(security["symbol"], "SPAL")
+        self.assertEqual(security["exchange"], "NSE")
+        self.assertEqual(security["marketCapCr"], round(230.15 * 125694415 / 10_000_000, 2))
+        self.assertEqual(
+            payload["methodology"]["isinAliases"][source_isin], exchange_isin
+        )
+
     def test_latest_complete_day_falls_back_after_source_failure(self):
         start = gm.dt.date(2026, 12, 9)
         expected_downloads = downloads([], [], [])
@@ -215,11 +238,24 @@ class MarketDataTests(unittest.TestCase):
             gm.validate_publication(low_market_cap, None)
 
     def test_coverage_regression_is_rejected_even_above_minimum(self):
-        known = [{"isin": "INE572A01036", "name": "JB Chemicals"}]
-        candidate = publication_payload("2026-12-09", coverage(100, 99, 99, known))
+        candidate = publication_payload("2026-12-09", coverage(100, 99, 99))
         previous = previous_manifest("2026-12-08", coverage(100, 100, 100))
         with self.assertRaisesRegex(gm.SourceError, "Price coverage regressed"):
             gm.validate_publication(candidate, previous)
+
+    def test_known_unmatched_exceptions_allow_expanded_universe(self):
+        known = [
+            {"isin": "INE572A01036", "name": "JB Chemicals"},
+            {"isin": "INE294B20019", "name": "SML Mahindra rights"},
+            {"isin": "INE934C01018", "name": "Dr Agarwal's Eye Hospital"},
+        ]
+        candidate = publication_payload(
+            "2026-12-24", coverage(443, 440, 440, known)
+        )
+        previous = previous_manifest(
+            "2026-12-08", coverage(278, 277, 277, known[:1])
+        )
+        self.assertEqual(gm.validate_publication(candidate, previous), "publish")
 
     def test_new_unmatched_isin_is_rejected(self):
         known = {"isin": "INE572A01036", "name": "JB Chemicals"}

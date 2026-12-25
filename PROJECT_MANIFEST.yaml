@@ -86,6 +86,9 @@ scheme_expansion:
   input: data/normalized_holdings.json plus official AMC disclosures for August-November 2026
   output: outputs/small-cap-expansion/normalized_holdings.json, site/, downloads/, and scheme_expansion_report.json
   validation: tests/test_small_cap_expansion.py
+  source_map: plans/t01_disclosure_source_map.md
+  bandhan_decision: docs/decisions/2026-12-25-defer-bandhan-small-cap.md
+  market_data_coverage_decision: docs/decisions/2026-12-25-expanded-market-data-coverage.md
 
 important_rules:
   - Original AMC files under downloads/ are the immutable raw source.

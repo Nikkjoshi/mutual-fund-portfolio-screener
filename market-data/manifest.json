@@ -1,45 +1,70 @@
 {
-  "asOf": "2026-12-08",
-  "generatedAt": "2026-12-09T09:19:50+05:30",
+  "asOf": "2026-12-24",
+  "generatedAt": "2026-12-25T08:42:09+05:30",
   "coverage": {
-    "requested": 278,
-    "priced": 277,
-    "nse": 276,
+    "requested": 443,
+    "priced": 440,
+    "nse": 439,
     "bseFallback": 1,
-    "marketCap": 277,
-    "unmatchedCount": 1,
+    "marketCap": 440,
+    "unmatchedCount": 3,
     "unmatched": [
+      {
+        "isin": "INE294B20019",
+        "name": "SML MAHINDRA LIMITED RTS OFF 3506 INR ** #"
+      },
       {
         "isin": "INE572A01036",
         "name": "JB Chemicals & Pharmaceuticals Limited"
+      },
+      {
+        "isin": "INE934C01018",
+        "name": "Dr Agarwal's Eye Hospital Ltd."
       }
-    ]
+    ],
+    "knownUnmatchedCount": 3,
+    "knownUnmatched": [
+      {
+        "isin": "INE294B20019",
+        "name": "SML MAHINDRA LIMITED RTS OFF 3506 INR ** #"
+      },
+      {
+        "isin": "INE572A01036",
+        "name": "JB Chemicals & Pharmaceuticals Limited"
+      },
+      {
+        "isin": "INE934C01018",
+        "name": "Dr Agarwal's Eye Hospital Ltd."
+      }
+    ],
+    "unexpectedUnmatchedCount": 0,
+    "unexpectedUnmatched": []
   },
   "sources": [
     {
       "key": "nseBhavcopy",
-      "url": "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261208_F_0000.csv.zip",
-      "path": "market-data/raw/2026-12-08/BhavCopy_NSE_CM_0_0_0_20261208_F_0000.csv.zip",
-      "bytes": 209760,
-      "sha256": "0211a00fc7d9f50dd6a9c48647a25d99082b2da96e84637361d9877dd8a5a201"
+      "url": "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261224_F_0000.csv.zip",
+      "path": "market-data/raw/2026-12-24/BhavCopy_NSE_CM_0_0_0_20261224_F_0000.csv.zip",
+      "bytes": 208338,
+      "sha256": "cb5b55f2e820c7fe443af3c3f79848646e390c0313200d2c43e648cb04d8ee52"
     },
     {
       "key": "bseBhavcopy",
-      "url": "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261208_F_0000.CSV",
-      "path": "market-data/raw/2026-12-08/BhavCopy_BSE_CM_0_0_0_20261208_F_0000.CSV",
-      "bytes": 877325,
-      "sha256": "7310a27000659f821fbbbb67bd5dbd781891c159b2dc9246d1e94880487b82fa"
+      "url": "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261224_F_0000.CSV",
+      "path": "market-data/raw/2026-12-24/BhavCopy_BSE_CM_0_0_0_20261224_F_0000.CSV",
+      "bytes": 859726,
+      "sha256": "3b4f8da24a8e6dfd5bcac6e8147a31e4d008cf7a218794c08412f5a9d0628331"
     },
     {
       "key": "securityMaster",
-      "url": "https://nsearchives.nseindia.com/content/cm/interop/NSE_CM_security_08122026.csv.gz",
-      "path": "market-data/raw/2026-12-08/NSE_CM_security_08122026.csv.gz",
-      "bytes": 1572625,
-      "sha256": "70e766e84fc4dfb8efa15d8d4ebf0b4cc087696662643af9ba0e0435055659bf"
+      "url": "https://nsearchives.nseindia.com/content/cm/interop/NSE_CM_security_24122026.csv.gz",
+      "path": "market-data/raw/2026-12-24/NSE_CM_security_24122026.csv.gz",
+      "bytes": 1586697,
+      "sha256": "2715fc6333d28405b7f2a3b93d3e794a5c1f0dc24d3633706d637501842c868b"
     }
   ],
   "newerDatesNotReady": [
-    "2026-12-09: HTTP 404 from https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261209_F_0000.csv.zip: <!DOCTYPE html>\r\n<html lang=\"en\">\r\n\r\n<head>\r\n    <meta charset=\"UTF-8\">\r\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n    <meta http-equiv=\"Content-Type\" content=\"text/h"
+    "2026-12-25: HTTP 404 from https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261225_F_0000.csv.zip: <!DOCTYPE html>\r\n<html lang=\"en\">\r\n\r\n<head>\r\n    <meta charset=\"UTF-8\">\r\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n    <meta http-equiv=\"Content-Type\" content=\"text/h"
   ],
   "output": "stocks-to-read-ui/daily_eod_market_data.js"
 }

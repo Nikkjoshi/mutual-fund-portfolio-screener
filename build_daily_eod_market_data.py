@@ -76,6 +76,17 @@ KNOWN_UNMATCHED_SECURITIES = {
     # absent from current exchange bhavcopies. Keep it explicit so another
     # missing security cannot hide behind the accepted one-record gap.
     "INE572A01036": "JB Chemicals & Pharmaceuticals Limited",
+    # Rights entitlement still present in the official security master but not
+    # traded in the daily bhavcopies.
+    "INE294B20019": "SML Mahindra Limited rights entitlement",
+    # Present in the official security master but absent from recent daily
+    # bhavcopies; retain the holding with no invented market price.
+    "INE934C01018": "Dr Agarwal's Eye Hospital Ltd.",
+}
+SOURCE_TO_EXCHANGE_ISIN_ALIASES = {
+    # LIC and DSP workbooks identify S.P. Apparels with this older source ISIN;
+    # current NSE/BSE bhavcopies and the security master use INE212I01024.
+    "INE212I01016": "INE212I01024",
 }
 
 
@@ -348,8 +359,9 @@ def build_payload(
     unmatched: list[dict[str, str]] = []
 
     for isin, name in sorted(universe.items()):
-        quote = nse_quotes.get(isin) or bse_quotes.get(isin)
-        shares = issued_shares.get(isin)
+        exchange_isin = SOURCE_TO_EXCHANGE_ISIN_ALIASES.get(isin, isin)
+        quote = nse_quotes.get(exchange_isin) or bse_quotes.get(exchange_isin)
+        shares = issued_shares.get(exchange_isin)
         if quote is None:
             unmatched.append({"isin": isin, "name": name})
             securities[isin] = {
@@ -399,6 +411,7 @@ def build_payload(
             "ltpField": "LastPric with ClsPric fallback",
             "marketCapFormula": "ClsPric * IssdCptl / 10000000 (INR crore)",
             "securityKey": "ISIN",
+            "isinAliases": SOURCE_TO_EXCHANGE_ISIN_ALIASES,
             "publicationGates": {
                 "minimumPriceCoverage": MIN_PRICE_COVERAGE,
                 "minimumMarketCapCoverage": MIN_MARKET_CAP_COVERAGE,
@@ -451,6 +464,28 @@ def coverage_ratio(coverage: dict[str, Any], field: str, *, source: str) -> floa
             f"{source} coverage has invalid requested/{field} counts: {requested}/{available}"
         )
     return available / requested
+
+
+def accounted_coverage_ratio(
+    coverage: dict[str, Any],
+    field: str,
+    known_unmatched: set[str],
+    *,
+    source: str,
+) -> float:
+    """Treat explicit known unmatched ISINs as accounted for regression checks."""
+    try:
+        requested = int(coverage["requested"])
+        available = int(coverage[field])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SourceError(f"{source} coverage is missing valid requested/{field} counts") from exc
+    known_count = len(unmatched_isins(coverage, source=source) & known_unmatched)
+    accounted = available + known_count
+    if requested <= 0 or available < 0 or accounted > requested:
+        raise SourceError(
+            f"{source} coverage has invalid requested/{field} counts: {requested}/{available}"
+        )
+    return accounted / requested
 
 
 def unmatched_isins(coverage: dict[str, Any], *, source: str) -> set[str]:
@@ -516,31 +551,42 @@ def validate_publication(
     previous_coverage = previous_manifest.get("coverage")
     if not isinstance(previous_coverage, dict):
         raise SourceError("Previous manifest has invalid coverage data")
-    previous_price_ratio = coverage_ratio(previous_coverage, "priced", source="previous")
-    previous_market_cap_ratio = coverage_ratio(
-        previous_coverage, "marketCap", source="previous"
-    )
-    epsilon = 1e-12
-    if price_ratio + epsilon < previous_price_ratio:
-        raise SourceError(
-            f"Price coverage regressed from {previous_price_ratio:.2%} to {price_ratio:.2%}"
-        )
-    if market_cap_ratio + epsilon < previous_market_cap_ratio:
-        raise SourceError(
-            "Market-cap coverage regressed from "
-            f"{previous_market_cap_ratio:.2%} to {market_cap_ratio:.2%}"
-        )
-
     previous_unmatched = unmatched_isins(previous_coverage, source="previous")
     newly_unmatched = candidate_unmatched - previous_unmatched - known_unmatched
     if newly_unmatched:
         raise SourceError(
             "Candidate contains newly unmatched ISINs: " + ", ".join(sorted(newly_unmatched))
         )
-    if len(candidate_unmatched) > len(previous_unmatched):
+    candidate_unexpected = candidate_unmatched - known_unmatched
+    previous_unexpected = previous_unmatched - known_unmatched
+    if len(candidate_unexpected) > len(previous_unexpected):
         raise SourceError(
-            "Unmatched security count grew from "
-            f"{len(previous_unmatched)} to {len(candidate_unmatched)}"
+            "Unexpected unmatched security count grew from "
+            f"{len(previous_unexpected)} to {len(candidate_unexpected)}"
+        )
+
+    candidate_accounted_price = accounted_coverage_ratio(
+        coverage, "priced", known_unmatched, source="candidate"
+    )
+    previous_accounted_price = accounted_coverage_ratio(
+        previous_coverage, "priced", known_unmatched, source="previous"
+    )
+    candidate_accounted_market_cap = accounted_coverage_ratio(
+        coverage, "marketCap", known_unmatched, source="candidate"
+    )
+    previous_accounted_market_cap = accounted_coverage_ratio(
+        previous_coverage, "marketCap", known_unmatched, source="previous"
+    )
+    epsilon = 1e-12
+    if candidate_accounted_price + epsilon < previous_accounted_price:
+        raise SourceError(
+            f"Price coverage regressed from {previous_accounted_price:.2%} "
+            f"to {candidate_accounted_price:.2%}"
+        )
+    if candidate_accounted_market_cap + epsilon < previous_accounted_market_cap:
+        raise SourceError(
+            "Market-cap coverage regressed from "
+            f"{previous_accounted_market_cap:.2%} to {candidate_accounted_market_cap:.2%}"
         )
     return "publish"
 

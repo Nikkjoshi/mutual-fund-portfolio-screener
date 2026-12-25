@@ -10,12 +10,17 @@ Run: imported by download_monthly_portfolios.py; test with
 
 from __future__ import annotations
 
+import base64
 import calendar
 import html
 import json
 import re
 from html.parser import HTMLParser
 from urllib.parse import unquote, urljoin, urlsplit
+
+MAHINDRA_API_URL = "https://investorapi.mahindramanulife.com/api/v1/web/preLogin/downloads"
+MAHINDRA_AES_KEY = b"mahindra2024mahindra2024mahindra"
+MAHINDRA_AES_IV = b"hasnainsheikh202"
 
 
 class PublicLinks(HTMLParser):
@@ -40,12 +45,53 @@ class PublicLinks(HTMLParser):
             self.current = None
 
 
-MAHINDRA_PUBLIC_URLS = {
-    "2026-08": "https://mahindramanulife.com/uploads/download/ec5032da-3319-40f3-8e54-770bebae0ff1.xlsx",
-    "2026-09": "https://mahindramanulife.com/uploads/download/f8b7dba2-32b7-4188-99a7-8764ac6e15ac.xlsx",
-    "2026-10": "https://mahindramanulife.com/uploads/download/74690f29-5b55-4a21-80c6-5838d2452a39.xlsx",
-    "2026-11": "https://mahindramanulife.com/uploads/download/fda98b5f-7d02-448a-9147-e16afb9dafeb.xlsx",
-}
+def decrypt_mahindra_payload(body):
+    """Decrypt Mahindra's public catalogue response using the site's constants."""
+    try:
+        from cryptography.hazmat.primitives import padding
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    except ImportError as exc:
+        raise RuntimeError("Mahindra discovery requires cryptography") from exc
+    if not isinstance(body, dict) or not isinstance(body.get("payload"), str):
+        raise ValueError("Mahindra response has no encrypted payload")
+    encrypted = base64.b64decode(body["payload"], validate=True)
+    cipher = Cipher(algorithms.AES(MAHINDRA_AES_KEY), modes.CBC(MAHINDRA_AES_IV))
+    decryptor = cipher.decryptor()
+    padded = decryptor.update(encrypted) + decryptor.finalize()
+    unpadder = padding.PKCS7(128).unpadder()
+    raw = unpadder.update(padded) + unpadder.finalize()
+    return json.loads(raw.decode("utf-8"))
+
+
+def _category_node(nodes, *path):
+    matches = nodes if isinstance(nodes, list) else [nodes]
+    for name in path:
+        found = []
+        for node in matches:
+            if isinstance(node, dict) and node.get("categoryName") == name:
+                found.append(node)
+        if len(found) != 1:
+            return None
+        matches = found[0].get("subcategories", [])
+    if not isinstance(matches, list):
+        return None
+    return matches
+
+
+def _collect_category_files(node):
+    files = []
+    if isinstance(node, list):
+        for item in node:
+            files.extend(_collect_category_files(item))
+        return files
+    if not isinstance(node, dict):
+        return files
+    if str(node.get("status", "1")) == "1":
+        for item in node.get("files", []) or []:
+            if isinstance(item, dict):
+                files.append(item)
+    files.extend(_collect_category_files(node.get("subcategories", [])))
+    return files
 
 
 def _official_workbook(url, hosts):
@@ -163,18 +209,50 @@ def build_adapters(base):
         key = "mahindra"
         display_name = "Mahindra Manulife Small Cap Fund"
         source_page = "https://www.mahindramanulife.com/downloads"
-        discovery_mode = "verified_public_url_catalogue"
-        supported_months = tuple(MAHINDRA_PUBLIC_URLS)
-        limitation = "Public URL catalogue covers August–November 2026 only; automatic discovery remains unverified."
+        api_url = MAHINDRA_API_URL
 
         def find(self, http, year, month):
-            requested = f"{year}-{month:02d}"
-            url = MAHINDRA_PUBLIC_URLS.get(requested)
-            if url is None:
-                raise base.SourceError(
-                    f"Mahindra {requested}: unverified automated discovery for later months; "
-                    + self.limitation
+            try:
+                response = http.json(
+                    self.api_url,
+                    headers={
+                        "Accept": "application/json",
+                        "platform": "web",
+                        "Origin": "https://www.mahindramanulife.com",
+                        "Referer": "https://www.mahindramanulife.com/downloads",
+                    },
                 )
-            return base.Candidate(url, f"Monthly Portfolio {calendar.month_name[month]} {year}", self.source_page)
+                catalogue = decrypt_mahindra_payload(response)
+            except Exception as exc:
+                raise base.SourceError(f"Mahindra disclosure catalogue could not be read: {exc}") from exc
+            if not isinstance(catalogue, dict) and not isinstance(catalogue, list):
+                raise base.SourceError("Mahindra disclosure catalogue format changed")
+            if isinstance(catalogue, dict) and str(catalogue.get("status")) not in {"1", "None"}:
+                raise base.SourceError("Mahindra disclosure catalogue reported failure")
+            data = catalogue.get("data") if isinstance(catalogue, dict) else catalogue
+            monthly = _category_node(
+                data, "MANDATORY DISCLOSURES", "Portfolio Disclosure", "Monthly Portfolio Disclosure"
+            )
+            if monthly is None:
+                raise base.SourceError("Mahindra Monthly Portfolio Disclosure category is missing")
+            candidates = {}
+            pattern = re.compile(
+                rf"^monthly portfolio disclosure\s*-\s*{calendar.month_name[month]},\s*{year}$",
+                re.I,
+            )
+            for item in _collect_category_files(monthly):
+                title = str(item.get("title") or "").strip()
+                if not pattern.match(title):
+                    continue
+                url = str(item.get("fileUrl") or "").strip()
+                if not _official_workbook(url, {"mahindramanulife.com", "www.mahindramanulife.com"}):
+                    raise base.SourceError("Mahindra entry has no official public Excel URL")
+                candidates[url] = title
+            if len(candidates) > 1:
+                raise base.SourceError("Mahindra has multiple different workbooks for the scheme/month")
+            if candidates:
+                url, title = next(iter(candidates.items()))
+                return base.Candidate(url, title, self.source_page)
+            raise base.NotPublished(f"Mahindra {year}-{month:02d} is not listed")
 
     return [PGIM(), Bandhan(), Mahindra()]

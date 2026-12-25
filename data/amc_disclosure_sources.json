@@ -51,10 +51,9 @@
     {
       "key": "mahindra", "name": "Mahindra Manulife Mutual Fund",
       "landing_page": "https://www.mahindramanulife.com/downloads",
-      "method": "Explicit verified official public workbook URLs for the four validated months; combined workbook holds other schemes",
-      "adapter_module": "download_pgim_bandhan_mahindra_portfolios.py",
-      "recurring_discovery": "unresolved; future months must fail visibly until a public source is verified",
-      "verified_months": ["2026-08", "2026-09", "2026-10", "2026-11"],
+      "endpoint": "https://investorapi.mahindramanulife.com/api/v1/web/preLogin/downloads",
+      "method": "GET official downloads catalogue; decrypt base64/AES-256-CBC JSON payload; navigate MANDATORY DISCLOSURES > Portfolio Disclosure > Monthly Portfolio Disclosure > year; select month-labelled xlsx; combined workbook holds other schemes",
+      "adapter_module": "download_pgim_bandhan_mahindra_portfolios.py", "recurring_discovery": "implemented",
       "schemes": [{"key": "mahindra", "name": "Mahindra Manulife Small Cap Fund", "sheet": "MMF21"}]
     },
     {
