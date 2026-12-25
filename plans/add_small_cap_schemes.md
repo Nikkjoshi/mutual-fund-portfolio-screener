@@ -1,6 +1,6 @@
 # Add small-cap schemes to the website
 
-Status: Integrated on `feat/add-small-cap-schemes`; production release awaiting explicit approval
+Status: Released to production via PR #8 on 2026-12-25; Cloudflare production build passed
 Last updated: 2026-12-25
 Target validation window: 2026-08 through 2026-11
 
@@ -265,16 +265,15 @@ Each implementation task must demonstrate:
   `data/amc_disclosure_sources.json`.
 - T02–T08: LIC, Bank of India, Union, Aditya Birla Sun Life, DSP, PGIM, and
   Mahindra Manulife are implemented, validated for 2026-08 through 2026-11, and
-  integrated into canonical holdings and website datasets on the feature
-  branch. Each scheme keeps `launch_month` separate from its 2026-08
-  coverage start.
+  integrated into canonical holdings and website datasets on `main`. Each
+  scheme keeps `launch_month` separate from its 2026-08 coverage start.
 - T09: Bandhan remains blocked and is formally deferred; see
   `docs/decisions/2026-12-25-defer-bandhan-small-cap.md`.
 - T10: canonical data, generated website datasets, expanded-universe EOD market
-  data, reconciliation checks, full tests, and browser smoke checks are
-  complete on the feature branch. Tracker rows for the seven validated schemes
-  are `Done`; Bandhan remains `Blocked`. No merge, push, or production
-  publication has occurred; those await explicit approval.
+  data, reconciliation checks, full tests, and browser smoke checks were
+  approved and merged through PR #8. Tracker rows for the seven validated
+  schemes are `Done`; Bandhan remains `Blocked`. GitHub `test` and the
+  Cloudflare production build passed after merge.
 
 ## Closeout
 
