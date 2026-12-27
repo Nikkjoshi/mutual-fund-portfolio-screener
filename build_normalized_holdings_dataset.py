@@ -72,7 +72,12 @@ def main() -> int:
         temp_dir = Path(folder)
         if args.base:
             base = json.loads(args.base.read_text(encoding="utf-8"))
-            records, coverage = extract_months(args.downloads, months, temp_dir)
+            records, coverage = extract_months(
+                args.downloads,
+                months,
+                temp_dir,
+                history_records=base.get("normalized", []),
+            )
             model = merge_history(base, records, coverage, months)
         else:
             model = build_normalized_model(args.downloads, months, temp_dir)

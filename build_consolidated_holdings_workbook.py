@@ -22,12 +22,21 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from collections import defaultdict
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Any
 
 import openpyxl
+
+
+CATEGORIES = {
+    "small_cap": "Small Cap",
+    "large_cap": "Large Cap",
+    "mid_cap": "Mid Cap",
+    "multi_cap": "Multi Cap",
+}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -39,6 +48,27 @@ class Scheme:
     percent_scale: float = 1.0
     launch_month: str | None = None
     coverage_start_month: str | None = None
+    category: str = "small_cap"
+    source_fund: str | None = None
+    sheet_by_month: tuple[tuple[str, str], ...] = ()
+    title_aliases_by_month: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    def source_name(self) -> str:
+        """Return the original manifest's shared AMC file identity."""
+        return self.source_fund or self.display_name
+
+    def sheet_for_month(self, month: str | None) -> str | None:
+        for alias_month, sheet in self.sheet_by_month:
+            if alias_month == month:
+                return sheet
+        return self.sheet
+
+    def titles_for_month(self, month: str | None) -> list[str]:
+        titles = [self.display_name]
+        for alias_month, aliases in self.title_aliases_by_month:
+            if alias_month == month:
+                titles.extend(aliases)
+        return titles
 
 
 SCHEMES = [
@@ -56,6 +86,35 @@ SCHEMES = [
     Scheme("dsp", "DSP Small Cap Fund", "dsp", "SMALLCAP", 1.0, "2007-06", "2026-08"),
     Scheme("pgim", "PGIM India Small Cap Fund", "pgim", "Small Cap", 0.01, "2021-07", "2026-08"),
     Scheme("mahindra", "Mahindra Manulife Small Cap Fund", "mahindra", "MMF21", 0.01, "2022-12", "2026-08"),
+    # Large Cap, Mid Cap, and Multi Cap schemes reuse existing combined AMC
+    # workbooks. Their shared source is the original Small Cap manifest entry,
+    # while each scheme keeps a distinct stable identity and coverage start.
+    Scheme("iti_large_cap", "ITI Large Cap Fund", "iti", "ITILCF", 1.0, None, "2026-06", "large_cap", "ITI Small Cap Fund"),
+    Scheme("iti_mid_cap", "ITI Mid Cap Fund", "iti", "ITIMID", 1.0, None, "2026-06", "mid_cap", "ITI Small Cap Fund"),
+    Scheme("iti_multi_cap", "ITI Multi Cap Fund", "iti", "ITIMCF", 1.0, None, "2026-06", "multi_cap", "ITI Small Cap Fund"),
+    Scheme("trust_mid_cap", "TRUSTMF Mid Cap Fund", "trust", "TMFMID", 1.0, None, "2026-06", "mid_cap", "TRUSTMF Small Cap Fund"),
+    Scheme("trust_multi_cap", "TRUSTMF Multi Cap Fund", "trust", "TMFMCAP", 1.0, None, "2026-06", "multi_cap", "TRUSTMF Small Cap Fund"),
+    Scheme("boi_large_cap", "Bank of India Large Cap Fund", "boi", "YB37", 1.0, None, "2026-08", "large_cap", "Bank of India Small Cap Fund"),
+    Scheme("boi_mid_cap", "Bank of India Mid Cap Fund", "boi", "YB43", 1.0, None, "2026-08", "mid_cap", "Bank of India Small Cap Fund"),
+    Scheme("boi_multi_cap", "Bank of India Multi Cap Fund", "boi", "YB38", 1.0, None, "2026-08", "multi_cap", "Bank of India Small Cap Fund"),
+    Scheme("absl_large_cap", "Aditya Birla Sun Life Large Cap Fund", "absl", "BSLFEF", 1.0, None, "2026-08", "large_cap", "Aditya Birla Sun Life Small Cap Fund"),
+    Scheme("absl_mid_cap", "Aditya Birla Sun Life Midcap Fund", "absl", "MIDCAP", 1.0, None, "2026-08", "mid_cap", "Aditya Birla Sun Life Small Cap Fund"),
+    Scheme("absl_multi_cap", "Aditya Birla Sun Life Multi-Cap Fund", "absl", "ABSLMCF", 1.0, None, "2026-08", "multi_cap", "Aditya Birla Sun Life Small Cap Fund"),
+    Scheme("mahindra_large_cap", "Mahindra Manulife Large Cap Fund", "mahindra", "MMF10", 0.01, None, "2026-08", "large_cap", "Mahindra Manulife Small Cap Fund"),
+    Scheme("mahindra_mid_cap", "Mahindra Manulife Mid Cap Fund", "mahindra", "MMF07", 0.01, None, "2026-08", "mid_cap", "Mahindra Manulife Small Cap Fund"),
+    Scheme("mahindra_multi_cap", "Mahindra Manulife Multi Cap Fund", "mahindra", "MMF05", 0.01, None, "2026-08", "multi_cap", "Mahindra Manulife Small Cap Fund"),
+    Scheme(
+        "dsp_large_cap", "DSP Large Cap Fund", "dsp", "LARGE", 1.0, None, "2026-08",
+        "large_cap", "DSP Small Cap Fund",
+        sheet_by_month=(("2026-08", "Large Cap"),),
+    ),
+    Scheme("dsp_mid_cap", "DSP Mid Cap Fund", "dsp", "MIDCAP", 1.0, None, "2026-08", "mid_cap", "DSP Small Cap Fund"),
+    Scheme(
+        "dsp_multi_cap", "DSP Multi Cap Fund", "dsp", "MULTICAP", 1.0, None, "2026-08",
+        "multi_cap", "DSP Small Cap Fund",
+        sheet_by_month=(("2026-08", "Multicap Fund"),),
+        title_aliases_by_month=(("2026-08", ("DSP Multi Cap Fund (Ex DSP Multi Cap Fund)",)),),
+    ),
 ]
 
 OUTPUT_SCHEME_NAMES = {
@@ -72,7 +131,33 @@ OUTPUT_SCHEME_NAMES = {
     "dsp": "DSP",
     "pgim": "PGIM India",
     "mahindra": "Mahindra Manulife",
+    "iti_large_cap": "ITI Large Cap",
+    "iti_mid_cap": "ITI Mid Cap",
+    "iti_multi_cap": "ITI Multi Cap",
+    "trust_mid_cap": "TRUSTMF Mid Cap",
+    "trust_multi_cap": "TRUSTMF Multi Cap",
+    "boi_large_cap": "Bank of India Large Cap",
+    "boi_mid_cap": "Bank of India Mid Cap",
+    "boi_multi_cap": "Bank of India Multi Cap",
+    "absl_large_cap": "Aditya Birla SL Large Cap",
+    "absl_mid_cap": "Aditya Birla SL Midcap",
+    "absl_multi_cap": "Aditya Birla SL Multi-Cap",
+    "mahindra_large_cap": "Mahindra Manulife Large Cap",
+    "mahindra_mid_cap": "Mahindra Manulife Mid Cap",
+    "mahindra_multi_cap": "Mahindra Manulife Multi Cap",
+    "dsp_large_cap": "DSP Large Cap",
+    "dsp_mid_cap": "DSP Mid Cap",
+    "dsp_multi_cap": "DSP Multi Cap",
 }
+
+SCHEME_BY_KEY = {scheme.key: scheme for scheme in SCHEMES}
+
+
+def scheme_for_key(key: str) -> Scheme:
+    try:
+        return SCHEME_BY_KEY[key]
+    except KeyError as exc:
+        raise ValueError(f"Unknown scheme key: {key}") from exc
 
 ISIN_RE = re.compile(r"IN[A-Z0-9]{10}")
 STOP_SECTION_RE = re.compile(r"\b(money market instruments|debt instruments|others)\b", re.I)
@@ -177,12 +262,16 @@ def before_coverage(scheme: Scheme, month: str) -> bool:
     return any(month < start for start in (scheme.launch_month, scheme.coverage_start_month) if start)
 
 
-def read_scheme_rows(path: Path, scheme: Scheme) -> tuple[list[tuple], str, str]:
+def read_scheme_rows(path: Path, scheme: Scheme, month: str | None = None) -> tuple[list[tuple], str, str]:
     """Read original XLS/XLSX or an unambiguous member of an AMC archive."""
     source_member = path.name
+    expected_sheet = scheme.sheet_for_month(month)
+    expected_titles = scheme.titles_for_month(month)
     if path.suffix.lower() == ".zip":
         from read_portfolio_archive import read_workbook_bytes
-        data, source_member = read_workbook_bytes(path, scheme.key, scheme.sheet)
+        data, source_member = read_workbook_bytes(
+            path, scheme.key, expected_sheet, expected_titles=expected_titles
+        )
     else:
         data = path.read_bytes()
     if data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
@@ -191,18 +280,19 @@ def read_scheme_rows(path: Path, scheme: Scheme) -> tuple[list[tuple], str, str]
         except ImportError as exc:
             raise RuntimeError("Legacy XLS disclosures require xlrd; install requirements.txt") from exc
         book = xlrd.open_workbook(file_contents=data)
-        name = resolve_sheet_name(scheme.sheet, book.sheet_names())
+        name = resolve_sheet_name(expected_sheet, book.sheet_names())
         sheet = book.sheet_by_name(name)
         return [tuple(sheet.row_values(i)) for i in range(sheet.nrows)], name, source_member
     book = openpyxl.load_workbook(BytesIO(data), read_only=True, data_only=True)
     try:
-        expected_sheet = scheme.sheet
-        if scheme.key == "boi" and "Index" in book.sheetnames:
+        if scheme.folder == "boi" and "Index" in book.sheetnames:
             compact = lambda value: re.sub(r"[^a-z0-9]", "", str(value).lower())
             matches = [str(row[0]).strip() for row in book["Index"].iter_rows(values_only=True)
                        if len(row) > 1 and row[1] and compact(str(row[1]).split("(")[0]) == compact(scheme.display_name)]
             if len(matches) != 1:
-                raise ValueError("BOI Index must identify exactly one Small Cap scheme sheet")
+                raise ValueError(
+                    f"BOI Index must identify exactly one scheme sheet for {scheme.display_name}"
+                )
             expected_sheet = matches[0]
         name = resolve_sheet_name(expected_sheet, book.sheetnames)
         return list(book[name].iter_rows(values_only=True)), name, source_member
@@ -216,9 +306,15 @@ def validate_source_identity(rows: list[tuple], scheme: Scheme, month: str) -> N
     text = " ".join(str(v) for row in rows[:12] for v in row if v is not None)
     compact = lambda value: re.sub(r"[^a-z0-9]", "", value.lower())
     expected = compact(scheme.display_name)
+    allowed_titles = {compact(title) for title in scheme.titles_for_month(month)}
     cells = [compact(str(v)) for row in rows[:12] for v in row if v is not None]
     suffixes = ("ason", "anopenended", "portfoliostatement")
-    matches = [cell.split(expected, 1)[1] for cell in cells if expected in cell]
+    matches = []
+    for cell in cells:
+        if cell in allowed_titles:
+            matches.append("")
+        elif expected in cell:
+            matches.append(cell.split(expected, 1)[1])
     if not any(not tail or tail.startswith(suffixes) for tail in matches):
         raise ValueError(f"workbook does not identify {scheme.display_name}")
     year, number = map(int, month.split("-"))
@@ -235,7 +331,7 @@ def extract_scheme_file(
 ) -> list[dict[str, Any]]:
     if not scheme.sheet:
         raise ValueError(f"No sheet mapping is configured for {scheme.display_name}")
-    rows, sheet_name, source_member = read_scheme_rows(path, scheme)
+    rows, sheet_name, source_member = read_scheme_rows(path, scheme, month)
     if scheme.coverage_start_month:
         validate_source_identity(rows, scheme, month)
     header_row = next(
@@ -328,6 +424,7 @@ def load_manifest(month_dir: Path) -> tuple[dict[str, dict[str, Any]], str | Non
 
 
 def resolve_download(month_dir: Path, scheme: Scheme, result: dict[str, Any]) -> Path | None:
+    """Legacy diagnostic helper retained for callers inspecting a single root."""
     recorded = result.get("path")
     if recorded and Path(recorded).exists():
         return Path(recorded)
@@ -336,67 +433,335 @@ def resolve_download(month_dir: Path, scheme: Scheme, result: dict[str, Any]) ->
     return files[0] if len(files) == 1 else None
 
 
+def _validate_source_file(path: Path, data: bytes) -> None:
+    """Require a real workbook or readable portfolio archive, not just a hash."""
+    if data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        try:
+            import xlrd
+        except ImportError as exc:
+            raise RuntimeError("Legacy XLS validation requires xlrd") from exc
+        workbook = xlrd.open_workbook(file_contents=data, on_demand=True, logfile=StringIO())
+        try:
+            if not workbook.sheet_names():
+                raise ValueError("workbook contains no worksheets")
+        finally:
+            workbook.release_resources()
+        return
+    if data.startswith(b"PK\x03\x04"):
+        if not zipfile.is_zipfile(BytesIO(data)):
+            raise ValueError("source is a corrupt ZIP archive")
+        with zipfile.ZipFile(BytesIO(data)) as archive:
+            members = archive.infolist()
+            names = [member.filename for member in members
+                     if not member.is_dir() and not member.filename.startswith("__MACOSX/")]
+        is_ooxml = "[Content_Types].xml" in names and "xl/workbook.xml" in names
+        if is_ooxml:
+            try:
+                book = openpyxl.load_workbook(BytesIO(data), read_only=True, data_only=True)
+            except Exception as exc:
+                raise ValueError(f"source is not a readable Excel workbook: {exc}") from exc
+            try:
+                if not book.sheetnames:
+                    raise ValueError("workbook contains no worksheets")
+            finally:
+                book.close()
+            return
+        if any(name.endswith(".xls") or name.endswith(".xlsx") for name in names):
+            # Portfolio archive: validate safe member metadata without
+            # extracting any workbook here; scheme extraction validates it.
+            from read_portfolio_archive import _safe_members
+            with zipfile.ZipFile(BytesIO(data)) as archive:
+                _safe_members(archive)
+            return
+    raise ValueError(f"{path.name} is not a valid Excel workbook or portfolio archive")
+
+
+def _explicit_choice(explicit_choices: dict[str, Any] | None, key: str) -> dict[str, str] | None:
+    if not explicit_choices or key not in explicit_choices:
+        return None
+    value = explicit_choices[key]
+    if isinstance(value, str):
+        return {"sha256": value, "reason": "explicit source selection"}
+    if isinstance(value, dict) and value.get("sha256"):
+        return {"sha256": str(value["sha256"]), "reason": str(value.get("reason") or "explicit source selection")}
+    raise ValueError(f"Explicit source choice for {key} must supply a SHA-256")
+
+
+def resolve_source_file(
+    roots: list[Path],
+    month: str,
+    folder: str,
+    source_fund: str,
+    *,
+    explicit_choices: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Resolve one shared AMC source across configured roots deterministically.
+
+    The original manifest supplies the expected filename (never an absolute
+    path from another checkout) and checksum. Present corrupt, mismatched, or
+    unchecksummed candidates block the source. Missing roots/files allow a
+    verified fallback; conflicting verified versions require explicit choice.
+    """
+    result: dict[str, Any] = {
+        "month": month,
+        "folder": folder,
+        "sourceFund": source_fund,
+        "status": "blocked",
+        "candidates": [],
+        "missingLocations": [],
+        "duplicates": [],
+    }
+    valid: list[dict[str, Any]] = []
+    errors: list[str] = []
+
+    for index, root in enumerate(roots):
+        root_label = str(root)
+        candidate: dict[str, Any] = {"root": root_label, "rootIndex": index, "status": "missing"}
+        result["candidates"].append(candidate)
+        month_dir = root / month
+        if not root.exists():
+            candidate.update({"detail": f"source root is missing: {root}"})
+            result["missingLocations"].append(candidate["detail"])
+            continue
+        if not month_dir.is_dir():
+            candidate.update({"detail": f"month directory is missing: {month_dir}"})
+            result["missingLocations"].append(candidate["detail"])
+            continue
+        manifest_path = month_dir / "manifest.json"
+        candidate["manifestPath"] = str(manifest_path)
+        if not manifest_path.is_file():
+            candidate.update({"detail": f"manifest is missing: {manifest_path}"})
+            result["missingLocations"].append(candidate["detail"])
+            continue
+        try:
+            payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+            entries = {item["fund"]: item for item in payload.get("results", [])}
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            candidate.update({"status": "error", "detail": f"manifest is invalid: {exc}"})
+            errors.append(f"{root_label}: {candidate['detail']}")
+            continue
+        manifest_entry = entries.get(source_fund)
+        if not manifest_entry:
+            candidate.update({"detail": f"manifest has no entry for {source_fund}"})
+            result["missingLocations"].append(candidate["detail"])
+            continue
+        candidate["manifestEntry"] = manifest_entry
+        if manifest_entry.get("status") != "downloaded" or not manifest_entry.get("path"):
+            candidate.update({
+                "detail": f"manifest entry is not a downloaded file ({manifest_entry.get('status') or 'missing status'})",
+                "sourceStatus": manifest_entry.get("status"),
+            })
+            result["missingLocations"].append(candidate["detail"])
+            continue
+        filename = Path(str(manifest_entry["path"])).name
+        if not filename:
+            candidate.update({"status": "error", "detail": "manifest entry has no filename"})
+            errors.append(f"{root_label}: {candidate['detail']}")
+            continue
+        candidate_path = month_dir / folder / filename
+        candidate["path"] = str(candidate_path)
+        if not candidate_path.exists():
+            candidate.update({"detail": f"file is missing: {candidate_path}"})
+            result["missingLocations"].append(candidate["detail"])
+            continue
+        try:
+            resolved = candidate_path.resolve(strict=True)
+            root_resolved = root.resolve(strict=True)
+            if resolved != root_resolved and root_resolved not in resolved.parents:
+                raise ValueError(f"file resolves outside its configured root: {candidate_path}")
+            if not resolved.is_file():
+                raise ValueError(f"source is not a regular file: {candidate_path}")
+        except (OSError, ValueError) as exc:
+            candidate.update({"status": "error", "detail": str(exc)})
+            errors.append(f"{root_label}: {candidate['detail']}")
+            continue
+        expected_sha = manifest_entry.get("sha256")
+        if not isinstance(expected_sha, str) or not expected_sha.strip():
+            candidate.update({"status": "error", "detail": "manifest checksum is missing"})
+            errors.append(f"{root_label}: {candidate['detail']}")
+            continue
+        try:
+            data = resolved.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            if digest != expected_sha.strip().lower():
+                raise ValueError("file checksum does not match its manifest")
+            _validate_source_file(resolved, data)
+        except Exception as exc:
+            candidate.update({"status": "error", "detail": str(exc)})
+            errors.append(f"{root_label}: {candidate['detail']}")
+            continue
+        candidate.update({
+            "status": "verified",
+            "resolvedPath": str(resolved),
+            "sha256": digest,
+        })
+        valid.append({**candidate, "resolved": resolved, "sha256": digest, "manifestEntry": manifest_entry})
+
+    if errors:
+        result.update({"status": "blocked", "sourceStatus": "source_error", "error": "; ".join(errors)})
+        return result
+    if not valid:
+        source_states = {item.get("sourceStatus") for item in result["candidates"]
+                         if item.get("sourceStatus")}
+        source_status = (
+            "not_published" if source_states == {"not_published"}
+            else "source_error" if source_states & {"source_error", "downloaded"}
+            else "missing"
+        )
+        detail = "; ".join(result["missingLocations"]) or "no source file candidates"
+        result.update({"status": "blocked", "sourceStatus": source_status,
+                       "error": f"No verified source for {source_fund} {month}: {detail}"})
+        return result
+    hashes = {item["sha256"] for item in valid}
+    if len(hashes) > 1:
+        choice_key = f"{month}|{folder}|{source_fund}"
+        choice = _explicit_choice(explicit_choices, choice_key)
+        if not choice:
+            ordered = ", ".join(f"{Path(item['root']).name}={item['sha256']}" for item in valid)
+            result.update({
+                "status": "blocked",
+                "error": f"Conflicting verified copies for {source_fund} {month}: {ordered}; explicit source selection is required",
+                "conflictingHashes": sorted(hashes),
+            })
+            return result
+        matching = [item for item in valid if item["sha256"] == choice["sha256"].lower()]
+        if len(matching) != 1:
+            result.update({
+                "status": "blocked",
+                "error": f"Explicit selection for {source_fund} {month} does not match exactly one verified copy",
+                "conflictingHashes": sorted(hashes),
+            })
+            return result
+        selected = matching[0]
+        result.update({
+            "status": "selected",
+            "selectedRoot": selected["root"],
+            "selectedPath": str(selected["resolved"]),
+            "selectedSha256": selected["sha256"],
+            "selectedManifestPath": selected.get("manifestPath"),
+            "selectedManifestEntry": selected["manifestEntry"],
+            "selectedResolvedPath": selected["resolved"],
+            "selectionReason": choice["reason"],
+            "conflictChoice": choice,
+            "conflictingHashes": sorted(hashes),
+        })
+        return result
+
+    selected = valid[0]
+    result.update({
+        "status": "selected",
+        "selectedRoot": selected["root"],
+        "selectedPath": str(selected["resolved"]),
+        "selectedSha256": selected["sha256"],
+        "selectedManifestPath": selected.get("manifestPath"),
+        "selectedManifestEntry": selected["manifestEntry"],
+        "selectedResolvedPath": selected["resolved"],
+        "fallback": selected["rootIndex"] > 0,
+    })
+    if len(valid) > 1:
+        result["duplicates"] = [
+            {"root": item["root"], "path": str(item["resolved"]), "sha256": item["sha256"]}
+            for item in valid
+        ]
+    return result
+
+
+def _public_resolution(resolution: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in resolution.items() if key != "selectedResolvedPath"}
+
+
 def extract_months(
-    downloads: Path, months: list[str], temp_dir: Path
+    downloads: Path,
+    months: list[str],
+    temp_dir: Path,
+    schemes: list[Scheme] | None = None,
+    source_roots: list[Path] | None = None,
+    resolution_report: list[dict[str, Any]] | None = None,
+    explicit_choices: dict[str, Any] | None = None,
+    history_records: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    active_schemes = SCHEMES if schemes is None else schemes
+    roots = [downloads] if source_roots is None else list(source_roots)
     records: list[dict[str, Any]] = []
     coverage: list[dict[str, Any]] = []
+    resolutions: dict[tuple[str, str, str], dict[str, Any]] = {}
+    resolution_order: list[tuple[str, str, str]] = []
     for month in months:
-        month_dir = downloads / month
-        manifest, manifest_error = load_manifest(month_dir)
-        for scheme in SCHEMES:
+        for scheme in active_schemes:
             if before_coverage(scheme, month):
                 coverage.append({"month": month, "scheme_key": scheme.key, "scheme": scheme.display_name,
                                  "source_status": "outside_coverage", "parse_status": "Not applicable",
                                  "holdings": None, "detail": "Before launch or tracked coverage start"})
                 continue
-            result = manifest.get(scheme.display_name, {})
-            source_status = result.get("status") or "missing"
-            source_error = result.get("error") or manifest_error or "no manifest entry"
+            cache_key = (month, scheme.folder, scheme.source_name())
+            if cache_key not in resolutions:
+                resolutions[cache_key] = resolve_source_file(
+                    roots, month, scheme.folder, scheme.source_name(),
+                    explicit_choices=explicit_choices,
+                )
+                resolutions[cache_key]["schemeKeys"] = []
+                resolution_order.append(cache_key)
+            resolution = resolutions[cache_key]
+            resolution["schemeKeys"].append(scheme.key)
             entry = {
                 "month": month,
                 "scheme_key": scheme.key,
                 "scheme": scheme.display_name,
-                "source_status": source_status,
+                "source_status": "blocked",
                 "parse_status": "Not parsed",
                 "holdings": 0,
-                "detail": source_error,
+                "detail": "",
             }
-            path = resolve_download(month_dir, scheme, result)
-            if source_status == "downloaded" and path and scheme.sheet:
-                try:
-                    if result.get("sha256") and hashlib.sha256(path.read_bytes()).hexdigest() != result["sha256"]:
-                        raise ValueError("original download checksum does not match its manifest")
-                    extracted = extract_scheme_file(
-                        path,
-                        scheme,
-                        month,
-                        str(result.get("source_page") or ""),
-                        temp_dir,
-                    )
-                    records.extend(extracted)
-                    entry.update(
-                        {
-                            "parse_status": "Parsed",
-                            "holdings": len(extracted),
-                            "detail": "",
-                        }
-                    )
-                except Exception as exc:
-                    entry.update({"parse_status": "Error", "detail": str(exc)})
-            elif source_status == "not_published":
-                entry.update({"parse_status": "Not applicable", "detail": source_error})
-            elif source_status == "source_error":
-                entry.update({"parse_status": "Source error", "detail": source_error})
-            elif source_status == "downloaded" and not scheme.sheet:
-                entry.update({"parse_status": "Mapping required", "detail": "small-cap sheet mapping is not configured"})
+            if resolution["status"] != "selected":
+                source_status = resolution.get("sourceStatus") or "source_error"
+                entry.update({
+                    "source_status": source_status,
+                    "parse_status": "Not applicable" if source_status == "not_published" else "Source error",
+                    "holdings": None,
+                    "detail": resolution.get("error") or "source resolution failed",
+                })
+                coverage.append(entry)
+                continue
+            manifest_entry = resolution.get("selectedManifestEntry") or {}
+            entry["source_status"] = "downloaded"
+            path = resolution["selectedResolvedPath"]
+            if not scheme.sheet:
+                entry.update({"parse_status": "Mapping required", "detail": "scheme sheet mapping is not configured"})
+                coverage.append(entry)
+                continue
+            try:
+                if manifest_entry.get("sha256") and hashlib.sha256(path.read_bytes()).hexdigest() != manifest_entry["sha256"]:
+                    raise ValueError("original download checksum does not match its manifest")
+                extracted = extract_scheme_file(
+                    path,
+                    scheme,
+                    month,
+                    str(manifest_entry.get("source_page") or ""),
+                    temp_dir,
+                )
+                records.extend(extracted)
+                entry.update({
+                    "parse_status": "Parsed",
+                    "holdings": len(extracted),
+                    "detail": "",
+                })
+            except Exception as exc:
+                entry.update({"parse_status": "Error", "detail": str(exc)})
             coverage.append(entry)
+    if resolution_report is not None:
+        resolution_report.extend(_public_resolution(resolutions[key]) for key in resolution_order)
     # Resolve the known AMC footnote-in-name defect only from an actual source
-    # row with the same scheme and ISIN in another supplied month.
+    # row with the same scheme and ISIN in another supplied or retained month.
     for record in records:
         if record.get("source_name_issue"):
-            names = {r["security"] for r in records if r["scheme_key"] == record["scheme_key"]
-                     and r["isin"] == record["isin"] and not r.get("source_name_issue")}
+            names = {
+                r["security"]
+                for r in [*records, *(history_records or [])]
+                if r is not record
+                and r["scheme_key"] == record["scheme_key"]
+                and r["isin"] == record["isin"]
+                and not r.get("source_name_issue")
+            }
             if len(names) != 1:
                 raise ValueError(f"Unresolved source security name: {record['scheme_key']} {record['isin']}")
             record["security"] = names.pop()
@@ -581,6 +946,7 @@ def build_model(
                 "key": scheme.key,
                 "output_name": OUTPUT_SCHEME_NAMES[scheme.key],
                 "display_name": scheme.display_name,
+                "category": scheme.category,
                 "launch_month": scheme.launch_month,
                 "coverage_start_month": scheme.coverage_start_month,
             }

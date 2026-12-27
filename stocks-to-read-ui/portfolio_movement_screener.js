@@ -1,14 +1,34 @@
 // Browser behavior for searching, filtering, summarizing, and rendering portfolio movements.
 const screener = window.SCREENER_DATA;
-const marketData = window.MARKET_DATA;
+const marketData = window.MARKET_DATA || { asOf: null, securities: {} };
 
-if (!screener) {
-  throw new Error("Screener data was not loaded.");
-}
-
-if (!marketData) {
-  throw new Error("Daily market data was not loaded.");
-}
+const CATEGORY_ORDER = ["small_cap", "large_cap", "mid_cap", "multi_cap"];
+const CATEGORY_COPY = {
+  small_cap: {
+    label: "Small Cap",
+    adjective: "Small-cap",
+    heading: "Small-cap portfolio changes",
+    description: "Month-on-month changes in stocks held by selected small-cap schemes, including companies outside the small-cap universe.",
+  },
+  large_cap: {
+    label: "Large Cap",
+    adjective: "Large-cap",
+    heading: "Large-cap portfolio changes",
+    description: "Month-on-month changes in stocks held by selected large-cap schemes, including only schemes in the Large Cap category.",
+  },
+  mid_cap: {
+    label: "Mid Cap",
+    adjective: "Mid-cap",
+    heading: "Mid-cap portfolio changes",
+    description: "Month-on-month changes in stocks held by selected mid-cap schemes, including only schemes in the Mid Cap category.",
+  },
+  multi_cap: {
+    label: "Multi Cap",
+    adjective: "Multi-cap",
+    heading: "Multi-cap portfolio changes",
+    description: "Month-on-month changes in stocks held by selected multi-cap schemes, including only schemes in the Multi Cap category.",
+  },
+};
 
 const statusLabels = {
   new: "New position",
@@ -51,9 +71,19 @@ const holdingsCount = document.querySelector("#holdings-count");
 const holdingsHead = document.querySelector("#holdings-head");
 const holdingsBody = document.querySelector("#holdings-body");
 const methodologyDisclosure = document.querySelector("#methodology");
+const pageTitle = document.querySelector("#page-title");
+const pageDescription = document.querySelector(".page-description");
+const categoryNavigation = document.querySelector("#category-navigation");
+const dataError = document.querySelector("#data-error");
+const viewSwitcher = document.querySelector(".view-switcher");
+const requestSchemeButton = document.querySelector("#request-scheme");
 
 let holdingsData = null;
 let holdingsLoadPromise = null;
+let holdingsLoadError = null;
+let currentCategory = "small_cap";
+let currentView = "movement";
+let marketDataError = "";
 
 const quantityFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
@@ -139,6 +169,87 @@ function stockInitialism(name) {
     .toLocaleLowerCase("en-IN");
 }
 
+function categoryLabel(category) {
+  return CATEGORY_COPY[category]?.label
+    || screener?.categories?.[category]?.label
+    || category.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function categoryCopy(category) {
+  const label = categoryLabel(category);
+  const adjective = label.replace(/\s+Cap$/i, "-cap").toLocaleLowerCase("en-IN");
+  return CATEGORY_COPY[category] || {
+    label,
+    adjective,
+    heading: `${label} portfolio changes`,
+    description: `Month-on-month changes in stocks held by selected ${label} schemes in this category.`,
+  };
+}
+
+function setDataError(message) {
+  if (!dataError) return;
+  dataError.hidden = !message;
+  dataError.textContent = message || "";
+}
+
+function renderDataError(categoryMessage = "") {
+  setDataError([categoryMessage, marketDataError].filter(Boolean).join(" "));
+}
+
+function isPlainObject(value) {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function isValidCategoryPayload(payload) {
+  return Boolean(
+    isPlainObject(payload)
+    && isPlainObject(payload.data)
+    && Array.isArray(payload.schemes)
+    && isPlainObject(payload.schemeCoverage)
+    && isPlainObject(payload.comparisonSchemes)
+    && Array.isArray(payload.months),
+  );
+}
+
+function rawCategoryPayload(category) {
+  if (!isPlainObject(screener)) return null;
+  if (isPlainObject(screener.categories) && Object.keys(screener.categories).length) {
+    return screener.categories[category] || null;
+  }
+  if (category !== "small_cap") return null;
+  return {
+    category: "small_cap",
+    label: "Small Cap",
+    schemes: screener.schemes,
+    schemeCoverage: screener.schemeCoverage,
+    comparisonSchemes: screener.comparisonSchemes,
+    months: screener.months,
+    data: screener.data,
+    summary: screener.summary,
+  };
+}
+
+function activePayload() {
+  const payload = rawCategoryPayload(currentCategory);
+  return isValidCategoryPayload(payload) ? payload : null;
+}
+
+function dataCategories() {
+  if (!isPlainObject(screener)) return [];
+  if (isPlainObject(screener.categories) && Object.keys(screener.categories).length) {
+    const order = Array.isArray(screener.categoryOrder)
+      ? screener.categoryOrder.filter((category) => typeof category === "string")
+      : Object.keys(screener.categories);
+    return [...new Set([...order, ...Object.keys(screener.categories)])];
+  }
+  return ["small_cap"];
+}
+
+function categoryMonths(payload) {
+  if (!payload || !Array.isArray(payload.months)) return [];
+  return payload.months.slice().sort((left, right) => right.localeCompare(left));
+}
+
 function makeSchemeChip({ scheme, change }) {
   const direction = change > 0 ? "added" : "reduced";
   const safeScheme = escapeHtml(scheme);
@@ -165,8 +276,10 @@ function classifyMovement(previousQuantity, currentQuantity, change) {
 }
 
 function movementStocksForSelectedScheme() {
+  const payload = activePayload();
+  if (!payload) return [];
   const selectedScheme = schemeFilter.value;
-  const stocks = screener.data[monthSelect.value];
+  const stocks = payload.data[monthSelect.value] || [];
   if (selectedScheme === "all") return stocks;
 
   return stocks.flatMap((stock) => {
@@ -189,11 +302,15 @@ function movementStocksForSelectedScheme() {
 }
 
 function comparisonSchemesForSelectedMonth() {
-  return screener.comparisonSchemes?.[monthSelect.value] || screener.schemes;
+  const payload = activePayload();
+  if (!payload) return [];
+  return payload.comparisonSchemes?.[monthSelect.value] || payload.schemes || [];
 }
 
 function renderMovementSchemeOptions(preferredScheme = schemeFilter.value || "all") {
+  const payload = activePayload();
   const comparisonSchemes = comparisonSchemesForSelectedMonth();
+  schemeFilter.disabled = !payload || comparisonSchemes.length === 0;
   schemeFilter.innerHTML = `
     <option value="all">All schemes (${comparisonSchemes.length})</option>
     ${comparisonSchemes.map((scheme) => `<option value="${escapeHtml(scheme)}">${escapeHtml(scheme)}</option>`).join("")}
@@ -202,11 +319,20 @@ function renderMovementSchemeOptions(preferredScheme = schemeFilter.value || "al
 }
 
 function renderSchemeCoverage() {
+  const payload = activePayload();
+  if (!payload || !monthSelect.value) {
+    coverageSummaryText.textContent = "No category data is available for coverage.";
+    schemeCoveragePeriod.textContent = "";
+    schemeCoverageList.innerHTML = "";
+    coverageCurrentHeading.textContent = "Current month";
+    coveragePreviousHeading.textContent = "Previous month";
+    return;
+  }
   const selectedMonth = monthSelect.value;
   const previousMonth = previousMonthKey(selectedMonth);
   const comparisonSchemes = new Set(comparisonSchemesForSelectedMonth());
-  const coverage = screener.schemeCoverage || Object.fromEntries(
-    screener.schemes.map((scheme) => [scheme, { displayName: scheme, availableMonths: screener.months }]),
+  const coverage = payload.schemeCoverage || Object.fromEntries(
+    payload.schemes.map((scheme) => [scheme, { displayName: scheme, availableMonths: payload.months }]),
   );
   const coverageEntries = Object.entries(coverage).map(([schemeKey, scheme]) => {
     const hasMonth = scheme.availableMonths.includes(selectedMonth);
@@ -221,8 +347,8 @@ function renderSchemeCoverage() {
   }).sort((left, right) => Number(left.inComparison) - Number(right.inComparison));
   const excluded = coverageEntries.filter((item) => !item.inComparison);
   coverageSummaryText.textContent = excluded.length
-    ? `${comparisonSchemes.size} of ${coverageEntries.length} schemes compared · ${excluded.length} excluded because ${excluded.length === 1 ? "a prior or current factsheet is unavailable" : "prior or current factsheets are unavailable"}.`
-    : `${comparisonSchemes.size} of ${coverageEntries.length} schemes compared · All tracked schemes have both factsheets.`;
+    ? `${comparisonSchemes.size} of ${coverageEntries.length} ${payload.label || categoryLabel(currentCategory)} schemes compared · ${excluded.length} excluded because ${excluded.length === 1 ? "a prior or current factsheet is unavailable" : "prior or current factsheets are unavailable"}.`
+    : `${comparisonSchemes.size} of ${coverageEntries.length} ${payload.label || categoryLabel(currentCategory)} schemes compared · All tracked category schemes have both factsheets.`;
   schemeCoveragePeriod.textContent = `${monthFormatter.format(monthDate(selectedMonth))} compared with ${monthFormatter.format(monthDate(previousMonth))}. Unavailable source months are never treated as zero holdings.`;
   coverageCurrentHeading.textContent = monthFormatter.format(monthDate(selectedMonth));
   coveragePreviousHeading.textContent = monthFormatter.format(monthDate(previousMonth));
@@ -239,18 +365,20 @@ function renderSchemeCoverage() {
 }
 
 function movementTrend(stock) {
+  const payload = activePayload();
+  if (!payload || !monthSelect.value) return [];
   const previousMonth = previousMonthKey(monthSelect.value);
   const trendMonths = [previousMonthKey(previousMonth), previousMonth, monthSelect.value];
   const selectedScheme = schemeFilter.value;
 
   return trendMonths.map((month) => {
-    if (!screener.data[month]) return { month, value: null };
-    const monthSchemes = screener.comparisonSchemes?.[month] || screener.schemes;
+    if (!payload.data[month]) return { month, value: null };
+    const monthSchemes = payload.comparisonSchemes?.[month] || payload.schemes;
     if (selectedScheme !== "all" && !monthSchemes.includes(selectedScheme)) {
       return { month, value: null };
     }
 
-    const monthlyStock = screener.data[month]?.find((item) => item.isin === stock.isin);
+    const monthlyStock = payload.data[month]?.find((item) => item.isin === stock.isin);
     if (!monthlyStock) return { month, value: 0 };
     if (selectedScheme === "all") return { month, value: monthlyStock.net };
 
@@ -309,10 +437,10 @@ function makeTrendBars(stock) {
 
 function makeRow(stock) {
   const netDirection = stock.net >= 0 ? "positive" : "negative";
-  const quote = marketData.securities[stock.isin];
+  const quote = marketData.securities?.[stock.isin];
   const hasLtp = Number.isFinite(quote?.ltp);
   const hasMarketCap = Number.isFinite(quote?.marketCapCr);
-  const ticker = quote?.symbol || "";
+  const ticker = tickerFor(stock.isin);
   const quoteTitle = quote?.exchange && quote?.symbol
     ? `${quote.exchange}: ${quote.symbol} · EOD ${quote.asOf}`
     : "Market data unavailable";
@@ -327,7 +455,7 @@ function makeRow(stock) {
         <div class="stock-name">${escapeHtml(stock.name)}</div>
         <div class="stock-meta">
           <span>${escapeHtml(stock.industry)}</span>
-          ${ticker ? `<span aria-hidden="true">·</span><span class="ticker">${escapeHtml(ticker)}</span>` : ""}
+          <span aria-hidden="true">·</span><span class="ticker" title="${escapeHtml(tickerDescription(stock.isin))}">${escapeHtml(ticker || "—")}</span>
         </div>
       </td>
       <td class="trend-cell">${makeTrendBars(stock)}</td>
@@ -344,12 +472,12 @@ function makeRow(stock) {
       </td>
       <td class="market-value-cell" title="${escapeHtml(quoteTitle)}">
         <span class="mobile-label">Price</span>
-        <span class="market-value${hasLtp ? "" : " unavailable"}">${hasLtp ? priceFormatter.format(quote.ltp) : "Unavailable"}</span>
+        <span class="market-value${hasLtp ? "" : " unavailable"}">${hasLtp ? priceFormatter.format(quote.ltp) : "—"}</span>
         ${hasLtp ? "" : '<span class="visually-hidden">No matching EOD quote was available for this ISIN.</span>'}
       </td>
       <td class="market-value-cell" title="${escapeHtml(quoteTitle)}">
         <span class="mobile-label">Market cap</span>
-        <span class="market-value${hasMarketCap ? "" : " unavailable"}">${hasMarketCap ? marketCapFormatter.format(quote.marketCapCr) : "Unavailable"}</span>
+        <span class="market-value${hasMarketCap ? "" : " unavailable"}">${hasMarketCap ? marketCapFormatter.format(quote.marketCapCr) : "—"}</span>
         ${hasMarketCap ? "" : '<span class="visually-hidden">Market capitalisation was unavailable because no matching EOD quote was found.</span>'}
       </td>
       <td class="schemes-cell">
@@ -378,7 +506,7 @@ function filteredStocks() {
   );
   const marketCapRange = marketCapFilter.value;
   return movementStocksForSelectedScheme().filter((stock) => {
-    const marketCap = marketData.securities[stock.isin]?.marketCapCr;
+    const marketCap = marketData.securities?.[stock.isin]?.marketCapCr;
     const ticker = tickerFor(stock.isin);
     const normalizedName = stock.name.toLocaleLowerCase("en-IN");
     const nameWords = normalizedName.replace(/[^a-z0-9 ]/g, " ").split(/\s+/);
@@ -453,6 +581,8 @@ function renderActiveFilters() {
 }
 
 function renderRows() {
+  const payload = activePayload();
+  if (!payload) return;
   const stocks = filteredStocks();
   renderSummary(stocks);
   renderActiveFilters();
@@ -462,14 +592,55 @@ function renderRows() {
     : `<tr class="empty-state"><td colspan="7"><strong>No matching stocks</strong>Try a different search or filter.</td></tr>`;
 }
 
+function updateCategoryCopy(payload) {
+  const copy = categoryCopy(currentCategory);
+  document.title = `${copy.adjective} portfolio changes${monthSelect.value ? ` — ${monthFormatter.format(monthDate(monthSelect.value))}` : ""}`;
+  if (pageTitle) pageTitle.textContent = copy.heading;
+  if (pageDescription) pageDescription.textContent = copy.description;
+  if (viewSwitcher) viewSwitcher.setAttribute("aria-label", `${copy.label} data views`);
+  if (requestSchemeButton) {
+    requestSchemeButton.href = `mailto:?subject=${encodeURIComponent(`Request another ${copy.label} scheme`)}&body=${encodeURIComponent("Scheme name:\nAMC:\nWhy this scheme would be useful:\n")}`;
+  }
+  if (payload) {
+    const label = payload.label || copy.label;
+    if (pageTitle) pageTitle.textContent = `${label} portfolio changes`;
+  }
+}
+
 function renderMonth() {
+  const payload = activePayload();
+  updateCategoryCopy(payload);
+  const label = categoryLabel(currentCategory);
+  if (!payload) {
+    renderDataError(`${label} data is unavailable in the loaded dataset.`);
+    scopeLine.textContent = `${label} data unavailable`;
+    summaryStrip.textContent = "No category data is available";
+    activeFilters.hidden = true;
+    schemeFilter.disabled = true;
+    schemeFilter.innerHTML = '<option value="all">All schemes (0)</option>';
+    renderSchemeCoverage();
+    stocksBody.innerHTML = `<tr class="empty-state"><td colspan="7"><strong>${escapeHtml(label)} data unavailable</strong>The loaded dataset does not contain this category. No data from another category is shown.</td></tr>`;
+    renderHoldings();
+    return;
+  }
+  if (!monthSelect.value) {
+    renderDataError(`${label} has no adjacent-month comparison in the loaded dataset yet.`);
+    scopeLine.textContent = `${label} comparisons unavailable`;
+    summaryStrip.textContent = "No adjacent-month comparisons are available";
+    activeFilters.hidden = true;
+    schemeFilter.disabled = true;
+    schemeFilter.innerHTML = '<option value="all">All schemes (0)</option>';
+    renderSchemeCoverage();
+    stocksBody.innerHTML = `<tr class="empty-state"><td colspan="7"><strong>No ${escapeHtml(label)} comparisons available</strong>Holdings history remains available, but no two adjacent months are ready for movement comparison.</td></tr>`;
+    renderHoldings();
+    return;
+  }
+  renderDataError("");
   const selectedMonth = monthSelect.value;
   const previousMonth = previousMonthKey(selectedMonth);
   const date = monthDate(selectedMonth);
-  const monthLabel = monthFormatter.format(date);
   const preferredScheme = schemeFilter.value || "all";
 
-  document.title = `Small-cap portfolio changes — ${monthLabel}`;
   scopeLine.textContent = `${monthOnlyFormatter.format(date)} vs ${monthOnlyFormatter.format(monthDate(previousMonth))} · ${comparisonSchemesForSelectedMonth().length} schemes`;
   renderMovementSchemeOptions(preferredScheme);
   renderSchemeCoverage();
@@ -482,24 +653,69 @@ function renderMonth() {
 }
 
 function tickerFor(isin) {
-  return marketData.securities[isin]?.symbol || "";
+  return marketData.symbols?.[isin]?.symbol || marketData.securities?.[isin]?.symbol || "";
+}
+
+function tickerDescription(isin) {
+  const metadata = marketData.symbols?.[isin];
+  if (!metadata) return tickerFor(isin) ? "Exchange ticker" : "No verified exchange ticker available";
+  return metadata.historical
+    ? "Historical exchange ticker; this instrument has no current EOD quote"
+    : `Exchange ticker as of ${metadata.asOf}`;
+}
+
+function holdingsSchemesForCategory() {
+  if (!holdingsData) return [];
+  const categorySchemes = holdingsData.categories?.[currentCategory]?.schemes;
+  if (Array.isArray(categorySchemes)) {
+    return categorySchemes.filter((name) => holdingsData.schemes?.[name]);
+  }
+  return Object.entries(holdingsData.schemes || {})
+    .filter(([, scheme]) => (scheme.category || "small_cap") === currentCategory)
+    .map(([name]) => name);
 }
 
 function holdingsForSelectedScheme() {
-  return holdingsData?.schemes[holdingsSchemeSelect.value] || null;
+  return holdingsData?.schemes?.[holdingsSchemeSelect.value] || null;
 }
 
-function renderHoldingsMonthOptions() {
+function rebuildHoldingsSchemeOptions(preferredScheme = holdingsSchemeSelect.value) {
+  const schemeNames = holdingsSchemesForCategory();
+  holdingsSchemeSelect.disabled = schemeNames.length === 0;
+  if (schemeNames.length === 0) {
+    holdingsSchemeSelect.innerHTML = '<option value="">Unavailable</option>';
+    return;
+  }
+  holdingsSchemeSelect.innerHTML = schemeNames
+    .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(holdingsData.schemes[name].displayName || name)}</option>`)
+    .join("");
+  holdingsSchemeSelect.value = schemeNames.includes(preferredScheme) ? preferredScheme : schemeNames[0];
+}
+
+function renderHoldingsMonthOptions(preferredMonth = monthSelect.value) {
   const scheme = holdingsForSelectedScheme();
-  if (!scheme) return;
-  const preferredMonth = scheme.availableMonths.includes(monthSelect.value)
-    ? monthSelect.value
+  if (!scheme) {
+    holdingsMonthSelect.innerHTML = "";
+    holdingsMonthSelect.disabled = true;
+    return;
+  }
+  holdingsMonthSelect.disabled = scheme.availableMonths.length === 0;
+  const selected = scheme.availableMonths.includes(preferredMonth)
+    ? preferredMonth
     : scheme.availableMonths.at(-1);
   holdingsMonthSelect.innerHTML = scheme.availableMonths
     .slice()
     .reverse()
-    .map((month) => `<option value="${month}" ${month === preferredMonth ? "selected" : ""}>${monthFormatter.format(monthDate(month))}</option>`)
+    .map((month) => `<option value="${month}" ${month === selected ? "selected" : ""}>${monthFormatter.format(monthDate(month))}</option>`)
     .join("");
+}
+
+function categoryHoldingsMonths() {
+  const months = new Set();
+  holdingsSchemesForCategory().forEach((name) => {
+    (holdingsData.schemes[name].availableMonths || []).forEach((month) => months.add(month));
+  });
+  return [...months].sort().reverse();
 }
 
 function filteredHoldings() {
@@ -567,13 +783,49 @@ function makeHoldingTrendBars(holding, scheme) {
 }
 
 function renderHoldings() {
+  const label = categoryLabel(currentCategory);
+  if (holdingsLoadError) {
+    holdingsSchemeName.textContent = `${label} holdings unavailable`;
+    holdingsLatestMonth.textContent = "";
+    holdingsCount.textContent = "—";
+    holdingsHead.innerHTML = "";
+    holdingsBody.innerHTML = `<tr class="empty-state"><td><strong>Holdings data could not be loaded</strong>${escapeHtml(holdingsLoadError)}</td></tr>`;
+    return;
+  }
+  if (!holdingsData) {
+    holdingsSchemeName.textContent = `${label} holdings`;
+    holdingsLatestMonth.textContent = "Loading holdings history…";
+    holdingsCount.textContent = "—";
+    holdingsHead.innerHTML = "";
+    holdingsBody.innerHTML = `<tr class="empty-state"><td><strong>Open this view to load holdings</strong></td></tr>`;
+    return;
+  }
   const scheme = holdingsForSelectedScheme();
-  if (!scheme) return;
-  const selectedMonth = holdingsMonthSelect.value;
+  if (!scheme) {
+    holdingsSchemeName.textContent = `${label} holdings unavailable`;
+    holdingsLatestMonth.textContent = "The loaded holdings dataset does not contain this category.";
+    holdingsCount.textContent = "—";
+    holdingsHead.innerHTML = "";
+    holdingsBody.innerHTML = `<tr class="empty-state"><td><strong>${escapeHtml(label)} holdings unavailable</strong>No data from another category is shown.</td></tr>`;
+    return;
+  }
+  if (!scheme.availableMonths?.length) {
+    holdingsSchemeName.textContent = `${scheme.displayName || label} holdings unavailable`;
+    holdingsLatestMonth.textContent = "No supported disclosure months are available for this scheme.";
+    holdingsCount.textContent = "—";
+    holdingsHead.innerHTML = "";
+    holdingsBody.innerHTML = `<tr class="empty-state"><td><strong>No holdings history available</strong>Unavailable months are never treated as zero holdings.</td></tr>`;
+    return;
+  }
+  let selectedMonth = holdingsMonthSelect.value;
+  if (!scheme.availableMonths.includes(selectedMonth)) {
+    selectedMonth = scheme.availableMonths.at(-1);
+    holdingsMonthSelect.value = selectedMonth;
+  }
   const latestMonth = scheme.availableMonths.at(-1);
   const holdings = filteredHoldings();
-  const displayMonths = holdingsData.months.slice().reverse();
-  const heldCount = scheme.holdings.filter((holding) => holding.quantities[selectedMonth] > 0).length;
+  const displayMonths = categoryHoldingsMonths();
+  const heldCount = scheme.holdings.filter((holding) => (holding.quantities[selectedMonth] || 0) > 0).length;
 
   holdingsSchemeName.textContent = `${scheme.displayName} holdings`;
   holdingsLatestMonth.textContent = `Latest available factsheet: ${monthFormatter.format(monthDate(latestMonth))} · Highlighting ${monthFormatter.format(monthDate(selectedMonth))}`;
@@ -591,7 +843,7 @@ function renderHoldings() {
     ? holdings.map((holding) => `
       <tr data-isin="${escapeHtml(holding.isin)}">
         <td><div class="stock-name">${escapeHtml(holding.name)}</div></td>
-        <td><span class="ticker-value${tickerFor(holding.isin) ? "" : " unavailable"}">${escapeHtml(tickerFor(holding.isin) || "—")}</span></td>
+        <td><span class="ticker-value${tickerFor(holding.isin) ? "" : " unavailable"}" title="${escapeHtml(tickerDescription(holding.isin))}">${escapeHtml(tickerFor(holding.isin) || "—")}</span></td>
         <td>${escapeHtml(holding.industry)}</td>
         <td class="holding-trend-cell">${makeHoldingTrendBars(holding, scheme)}</td>
         ${displayMonths.map((month) => {
@@ -601,16 +853,17 @@ function renderHoldings() {
         }).join("")}
       </tr>
     `).join("")
-    : `<tr class="empty-state"><td colspan="${4 + holdingsData.months.length}"><strong>No matching holdings</strong>Try another stock, ticker or industry.</td></tr>`;
+    : `<tr class="empty-state"><td colspan="${4 + displayMonths.length}"><strong>No matching holdings</strong>Try another stock, ticker or industry.</td></tr>`;
 }
 
 async function loadHoldingsData() {
   if (holdingsData) return holdingsData;
   if (!holdingsLoadPromise) {
+    holdingsLoadError = null;
     const dataRequest = window.location.protocol === "file:"
       ? new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = "scheme_holdings_data.js?v=20261214-polish";
+        script.src = "scheme_holdings_data.js?v=20261227-categories";
         script.onload = () => window.SCHEME_HOLDINGS_DATA
           ? resolve(window.SCHEME_HOLDINGS_DATA)
           : reject(new Error("Holdings fallback did not expose data."));
@@ -625,24 +878,29 @@ async function loadHoldingsData() {
 
     holdingsLoadPromise = dataRequest
       .then((data) => {
+        if (!data || typeof data !== "object" || !data.schemes || typeof data.schemes !== "object") {
+          throw new Error("Holdings dataset is malformed.");
+        }
         holdingsData = data;
-        holdingsSchemeSelect.innerHTML = Object.entries(data.schemes)
-          .map(([key, scheme]) => `<option value="${escapeHtml(key)}">${escapeHtml(scheme.displayName)}</option>`)
-          .join("");
+        holdingsLoadError = null;
+        rebuildHoldingsSchemeOptions();
         renderHoldingsMonthOptions();
         renderHoldings();
         return data;
       })
       .catch((error) => {
-        holdingsBody.innerHTML = `<tr class="empty-state"><td><strong>Holdings data could not be loaded</strong>Use the hosted site or a local web server, then try again.</td></tr>`;
+        holdingsLoadError = "Use the hosted site or a local web server, then try again.";
+        holdingsLoadPromise = null;
+        renderHoldings();
         throw error;
       });
   }
   return holdingsLoadPromise;
 }
 
-function showView(view) {
+function showView(view, { updateUrl = false } = {}) {
   const showHoldings = view === "holdings";
+  currentView = showHoldings ? "holdings" : "movement";
   movementView.hidden = showHoldings;
   holdingsView.hidden = !showHoldings;
   movementTab.classList.toggle("active", !showHoldings);
@@ -651,21 +909,169 @@ function showView(view) {
   holdingsTab.setAttribute("aria-selected", String(showHoldings));
   movementTab.tabIndex = showHoldings ? -1 : 0;
   holdingsTab.tabIndex = showHoldings ? 0 : -1;
-  if (showHoldings) loadHoldingsData();
+  if (showHoldings) {
+    if (holdingsData) {
+      rebuildHoldingsSchemeOptions();
+      renderHoldingsMonthOptions();
+      renderHoldings();
+    } else {
+      renderHoldings();
+      loadHoldingsData().catch(() => {});
+    }
+  }
+  if (updateUrl) syncUrl({ push: true });
+}
+
+function refreshMonthOptions() {
+  const payload = activePayload();
+  const months = categoryMonths(payload);
+  const previous = monthSelect.value;
+  monthSelect.disabled = months.length === 0;
+  monthSelect.innerHTML = months.map((month, index) => `
+    <option value="${month}" ${month === previous ? "selected" : index === 0 ? "selected" : ""}>${monthFormatter.format(monthDate(month))}${index === 0 ? " — Latest" : ""}</option>
+  `).join("");
+  if (!months.length) monthSelect.value = "";
+}
+
+function renderCategoryNavigation() {
+  if (!categoryNavigation) return;
+  const available = new Set(dataCategories().filter((category) => activePayloadFor(category)));
+  categoryNavigation.querySelectorAll("[data-category]").forEach((link) => {
+    const category = link.dataset.category;
+    const isActive = category === currentCategory;
+    const isAvailable = available.has(category);
+    link.href = `?category=${encodeURIComponent(category)}&view=${encodeURIComponent(currentView)}`;
+    link.classList.toggle("active", isActive);
+    link.classList.toggle("unavailable", !isAvailable);
+    if (isActive) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+    if (isAvailable) {
+      link.removeAttribute("aria-disabled");
+    } else {
+      link.setAttribute("aria-disabled", "true");
+    }
+    let badge = link.querySelector("small");
+    if (!isAvailable) {
+      if (!badge) {
+        badge = document.createElement("small");
+        link.append(badge);
+      }
+      badge.textContent = "Unavailable";
+    } else if (badge) {
+      badge.remove();
+    }
+  });
+}
+
+function activePayloadFor(category) {
+  const payload = rawCategoryPayload(category);
+  return isValidCategoryPayload(payload) ? payload : null;
+}
+
+function syncUrl({ push = false, category = currentCategory, view = currentView } = {}) {
+  try {
+    const url = new URL(window.location.href);
+    if (category) url.searchParams.set("category", category);
+    else url.searchParams.delete("category");
+    if (view) url.searchParams.set("view", view);
+    else url.searchParams.delete("view");
+    const method = push ? "pushState" : "replaceState";
+    window.history[method]({ category, view }, "", url);
+  } catch {
+    // Local file URLs may disallow history updates; in-memory state still works.
+  }
+}
+
+function readUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const requestedCategory = params.get("category");
+  const requestedView = params.get("view");
+  let category = "small_cap";
+  let resetRequired = false;
+  if (requestedCategory !== null && requestedCategory !== "") {
+    if (CATEGORY_ORDER.includes(requestedCategory)) {
+      category = requestedCategory;
+    } else {
+      resetRequired = true;
+    }
+  }
+  let view = "movement";
+  if (requestedView !== null && requestedView !== "") {
+    if (requestedView === "movement" || requestedView === "holdings") {
+      view = requestedView;
+    } else {
+      resetRequired = true;
+    }
+  }
+  return { category, view, resetRequired };
+}
+
+function activateState({ category, view, updateUrl = false, push = false } = {}) {
+  const changedCategory = category !== currentCategory;
+  currentCategory = category;
+  if (changedCategory) {
+    schemeFilter.value = "all";
+    holdingsSearch.value = "";
+    holdingsSchemeSelect.value = "";
+  }
+  refreshMonthOptions();
+  renderCategoryNavigation();
+  if (holdingsData) rebuildHoldingsSchemeOptions(holdingsSchemeSelect.value);
+  showView(view, { updateUrl: false });
+  renderMonth();
+  if (updateUrl) syncUrl({ push, category: currentCategory, view: currentView });
 }
 
 function initializeControls() {
-  const orderedMonths = screener.months.slice().sort((left, right) => right.localeCompare(left));
-  monthSelect.innerHTML = orderedMonths.map((month, index) => `
-    <option value="${month}" ${index === 0 ? "selected" : ""}>${monthFormatter.format(monthDate(month))}${index === 0 ? " — Latest" : ""}</option>
-  `).join("");
-
-  const marketDate = releaseFormatter.format(new Date(`${marketData.asOf}T00:00:00Z`));
-  priceAsOf.textContent = marketDate;
-  marketDataNote.textContent = `Market data uses EOD prices as of ${marketDate}; market capitalisation is shown in INR crore.`;
+  if (marketData.asOf) {
+    const marketDate = releaseFormatter.format(new Date(`${marketData.asOf}T00:00:00Z`));
+    priceAsOf.textContent = marketDate;
+    marketDataNote.textContent = `Market data uses EOD prices as of ${marketDate}; market capitalisation is shown in INR crore.`;
+  } else {
+    priceAsOf.textContent = "unavailable";
+    marketDataNote.textContent = "Daily market data could not be loaded; prices and market caps are unavailable.";
+  }
+  updateStatusFilterLabel();
 }
 
-monthSelect.addEventListener("change", renderMonth);
+function handleCategoryClick(event) {
+  const link = event.target.closest("[data-category]");
+  if (!link) return;
+  event.preventDefault();
+  const category = link.dataset.category;
+  if (!CATEGORY_ORDER.includes(category)) return;
+  activateState({ category, view: currentView, updateUrl: true, push: true });
+}
+
+function initializeApp() {
+  if (!isPlainObject(screener)) {
+    setDataError("Portfolio movement data could not be loaded. Use the hosted site or a local web server, then try again.");
+    scopeLine.textContent = "Portfolio movement data unavailable";
+    summaryStrip.textContent = "No portfolio data is available";
+    stocksBody.innerHTML = '<tr class="empty-state"><td colspan="7"><strong>Portfolio data unavailable</strong>The movement dataset could not be loaded.</td></tr>';
+    renderHoldings();
+    return;
+  }
+  initializeControls();
+  marketDataError = isPlainObject(window.MARKET_DATA)
+    ? ""
+    : "Daily market data could not be loaded; prices and market caps are unavailable.";
+  categoryNavigation?.addEventListener("click", handleCategoryClick);
+  const initialState = readUrlState();
+  activateState({ category: initialState.category, view: initialState.view });
+  if (initialState.resetRequired) syncUrl({ push: false });
+}
+
+monthSelect.addEventListener("change", () => {
+  const scheme = holdingsForSelectedScheme();
+  if (scheme?.availableMonths.includes(monthSelect.value)) {
+    holdingsMonthSelect.value = monthSelect.value;
+  }
+  renderMonth();
+});
 statusFilterButton.addEventListener("click", () => {
   setStatusPopover(statusFilterPopover.hidden);
 });
@@ -689,8 +1095,8 @@ document.addEventListener("keydown", (event) => {
 marketCapFilter.addEventListener("change", renderRows);
 schemeFilter.addEventListener("change", renderRows);
 stockSearch.addEventListener("input", renderRows);
-movementTab.addEventListener("click", () => showView("movement"));
-holdingsTab.addEventListener("click", () => showView("holdings"));
+movementTab.addEventListener("click", () => showView("movement", { updateUrl: true }));
+holdingsTab.addEventListener("click", () => showView("holdings", { updateUrl: true }));
 holdingsSchemeSelect.addEventListener("change", () => {
   renderHoldingsMonthOptions();
   renderHoldings();
@@ -719,7 +1125,7 @@ activeFilters.addEventListener("click", (event) => {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   event.preventDefault();
   const nextTab = event.key === "ArrowRight" || event.key === "End" ? holdingsTab : movementTab;
-  showView(nextTab === holdingsTab ? "holdings" : "movement");
+  showView(nextTab === holdingsTab ? "holdings" : "movement", { updateUrl: true });
   nextTab.focus();
 }));
 
@@ -730,7 +1136,18 @@ function openMethodologyFromHash() {
 }
 
 window.addEventListener("hashchange", openMethodologyFromHash);
+window.addEventListener("popstate", () => {
+  const state = readUrlState();
+  activateState({ category: state.category, view: state.view });
+  if (state.resetRequired) syncUrl({ push: false });
+});
 
-initializeControls();
-renderMonth();
-openMethodologyFromHash();
+try {
+  initializeApp();
+  openMethodologyFromHash();
+} catch (error) {
+  setDataError("The portfolio screener could not be initialized. Reload the page or try the hosted site.");
+  scopeLine.textContent = "Portfolio data error";
+  summaryStrip.textContent = "No portfolio data is available";
+  stocksBody.innerHTML = '<tr class="empty-state"><td colspan="7"><strong>Portfolio data unavailable</strong>The loaded data could not be rendered.</td></tr>';
+}

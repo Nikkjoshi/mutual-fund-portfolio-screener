@@ -1,17 +1,25 @@
 {
   "asOf": "2026-12-24",
-  "generatedAt": "2026-12-25T08:42:09+05:30",
+  "generatedAt": "2026-12-27T11:32:40+05:30",
   "coverage": {
-    "requested": 443,
-    "priced": 440,
-    "nse": 439,
+    "requested": 608,
+    "universeSha256": "e02ea32b53ff8125b3f243069bc426b7b81684f011a98cb98052a703ae7d8bbb",
+    "symbolUniverseSha256": "e5b28847974396c51c7b9e9465cc7f269fe5979275bcd7c9e28250e916b2e8db",
+    "symbolsRequested": 701,
+    "symbolsMapped": 701,
+    "priced": 604,
+    "nse": 603,
     "bseFallback": 1,
-    "marketCap": 440,
-    "unmatchedCount": 3,
+    "marketCap": 604,
+    "unmatchedCount": 4,
     "unmatched": [
       {
         "isin": "INE294B20019",
         "name": "SML MAHINDRA LIMITED RTS OFF 3506 INR ** #"
+      },
+      {
+        "isin": "INE494B04019",
+        "name": "TVS Motor Company Limited (Preference Share)"
       },
       {
         "isin": "INE572A01036",
@@ -22,11 +30,15 @@
         "name": "Dr Agarwal's Eye Hospital Ltd."
       }
     ],
-    "knownUnmatchedCount": 3,
+    "knownUnmatchedCount": 4,
     "knownUnmatched": [
       {
         "isin": "INE294B20019",
         "name": "SML MAHINDRA LIMITED RTS OFF 3506 INR ** #"
+      },
+      {
+        "isin": "INE494B04019",
+        "name": "TVS Motor Company Limited (Preference Share)"
       },
       {
         "isin": "INE572A01036",

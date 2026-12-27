@@ -10,11 +10,63 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import openpyxl
+
+
+CATEGORY_ORDER = ["small_cap", "large_cap", "mid_cap", "multi_cap"]
+CATEGORY_LABELS = {
+    "small_cap": "Small Cap",
+    "large_cap": "Large Cap",
+    "mid_cap": "Mid Cap",
+    "multi_cap": "Multi Cap",
+}
+
+
+def known_scheme_by_output_name() -> dict[str, dict[str, str]]:
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from build_consolidated_holdings_workbook import OUTPUT_SCHEME_NAMES, SCHEME_BY_KEY
+    return {
+        OUTPUT_SCHEME_NAMES[scheme.key]: {
+            "key": scheme.key,
+            "category": scheme.category,
+            "displayName": scheme.display_name,
+        }
+        for scheme in SCHEME_BY_KEY.values()
+        if scheme.key in OUTPUT_SCHEME_NAMES
+    }
+
+
+def ordered_categories(categories: set[str]) -> list[str]:
+    ordered = [category for category in CATEGORY_ORDER if category in categories]
+    ordered.extend(sorted(categories - set(ordered)))
+    return ordered
+
+
+def build_categories_metadata(
+    scheme_entries: dict[str, dict[str, Any]],
+) -> tuple[list[str], dict[str, dict[str, Any]]]:
+    order = ordered_categories(
+        {str(entry.get("category") or "small_cap") for entry in scheme_entries.values()}
+    )
+    categories: dict[str, dict[str, Any]] = {}
+    for category in order:
+        categories[category] = {
+            "category": category,
+            "label": CATEGORY_LABELS.get(category, category.replace("_", " ").title()),
+            "schemes": [
+                output_name
+                for output_name, entry in scheme_entries.items()
+                if (entry.get("category") or "small_cap") == category
+            ],
+        }
+    return order, categories
 
 
 def month_key(value: Any) -> str | None:
@@ -35,6 +87,7 @@ def build_dataset_from_workbook(
     generated_at: datetime | None = None,
 ) -> dict[str, Any]:
     workbook = openpyxl.load_workbook(workbook_path, read_only=True, data_only=True)
+    registry = known_scheme_by_output_name()
     sheet_rows: dict[str, list[tuple[Any, ...]]] = {}
     sheet_month_indexes: dict[str, dict[str, int]] = {}
 
@@ -70,6 +123,16 @@ def build_dataset_from_workbook(
         display_name = str(sheet.cell(2, 1).value or "").strip()
         if not display_name:
             display_name = f"{sheet.title} Small Cap Fund"
+        metadata = registry.get(sheet.title, {})
+        category_value = str(sheet.cell(1, 1).value or "").strip()
+        metadata_category = metadata.get("category")
+        if category_value in CATEGORY_LABELS:
+            category = category_value
+        elif metadata_category in CATEGORY_LABELS:
+            category = metadata_category
+        else:
+            category = "small_cap"
+        scheme_key = str(sheet.cell(1, 2).value or "").strip() or metadata.get("key") or sheet.title
 
         holdings = []
         for row in rows:
@@ -94,15 +157,22 @@ def build_dataset_from_workbook(
 
         holdings.sort(key=lambda item: item["name"].casefold())
         schemes[sheet.title] = {
+            "schemeKey": scheme_key,
+            "category": category,
+            "categoryLabel": CATEGORY_LABELS.get(category, category),
             "displayName": display_name,
             "availableMonths": available_months,
             "holdings": holdings,
         }
 
+    category_order, categories = build_categories_metadata(schemes)
     timestamp = generated_at or datetime.now(timezone.utc)
     return {
         "source": workbook_path.name,
+        "contractVersion": 2,
         "generatedAt": timestamp.astimezone(timezone.utc).isoformat(),
+        "categoryOrder": category_order,
+        "categories": categories,
         "months": months,
         "schemes": schemes,
     }
@@ -118,6 +188,7 @@ def build_dataset_from_normalized(
     schemes: dict[str, dict[str, Any]] = {}
 
     for definition in model["scheme_definitions"]:
+        category = definition.get("category") or "small_cap"
         rows = [
             row for row in matrix if row["scheme_key"] == definition["key"]
         ]
@@ -144,15 +215,22 @@ def build_dataset_from_normalized(
         ]
         holdings.sort(key=lambda item: item["name"].casefold())
         schemes[definition["output_name"]] = {
+            "schemeKey": definition["key"],
+            "category": category,
+            "categoryLabel": CATEGORY_LABELS.get(category, category),
             "displayName": definition["display_name"],
             "availableMonths": available_months,
             "holdings": holdings,
         }
 
+    category_order, categories = build_categories_metadata(schemes)
     timestamp = generated_at or datetime.now(timezone.utc)
     return {
         "source": model.get("source", "small_cap_holdings.xlsx"),
+        "contractVersion": 2,
         "generatedAt": timestamp.astimezone(timezone.utc).isoformat(),
+        "categoryOrder": category_order,
+        "categories": categories,
         "months": months,
         "schemes": schemes,
     }

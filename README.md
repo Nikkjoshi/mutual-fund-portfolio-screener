@@ -15,11 +15,41 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 | `stocks-to-read-ui/index.html` | Opens the screener website. |
 | `wrangler.jsonc` | Tells Cloudflare which static website folder to publish. |
 | `run_data_refresh.py` | Runs the monthly pipeline safely and reports whether new UI data is ready. |
+| `stage_category_scheme_expansion.py` | Reuses existing combined AMC disclosures to stage additional scheme categories offline. |
 | `data/normalized_holdings.json` | Versioned machine history used by incremental GitHub refreshes. |
 | `P0_AUTOMATION_KANBAN.md` | Shows completed work, dependencies, human decisions, and next feedback loops. |
 | `tracking/monthly_disclosure_tracker.xlsx` | Tracks monthly disclosure coverage by fund house and scheme. |
 
-The website loads the monthly portfolio-movement dataset and the daily EOD market dataset, joining them by ISIN.
+The website loads monthly portfolio movements, scheme holdings history, and daily EOD market data, joined by ISIN.
+
+## Supported categories
+
+The website has Small Cap (13 schemes), Large Cap (5), Mid Cap (6), and Multi
+Cap (6). Each category has independent movement aggregates and holdings history;
+Small Cap remains the default. Direct links use, for example,
+`index.html?category=multi_cap&view=holdings`.
+
+The 17 additional schemes reuse combined ITI, TRUSTMF, Bank of India, Aditya
+Birla Sun Life, Mahindra Manulife, and DSP workbooks already downloaded.
+They add 78 scheme-months and 61 adjacent-month comparisons through November
+2026. Coverage starts in June for ITI/TRUSTMF and August for the other four
+AMCs. Earlier history remains unavailable, not zero. Large & Mid Cap is a
+separate category and is not included; Bandhan remains blocked.
+
+Stage the expansion without downloads or publication:
+
+```bash
+python3 stage_category_scheme_expansion.py --output-dir outputs/category-expansion
+```
+
+The source resolver checks `downloads/` before
+`outputs/small-cap-expansion/downloads/`, verifies original manifest hashes,
+rebases stale absolute paths only inside those roots, and rejects conflicting
+copies. The report records selected files, archive members, sheets, and source
+rows. See [the category plan](plans/add_large_mid_multi_cap_schemes.md) for the
+scheme/source map and explicit source-selection options. This staging command
+does not promote its outputs. Normal monthly refreshes retain all registered
+categories through the canonical history.
 
 ## Publish the website
 
@@ -247,3 +277,14 @@ mapped to its current exchange ISIN) and explicitly known unmatched securities
 are recorded in the generated methodology and manifest coverage audit. Known
 unmatched securities keep null prices rather than invented values. See
 `docs/decisions/2026-12-25-expanded-market-data-coverage.md`.
+
+Ticker lookup also reads `scheme_holdings_data.json` beside the movement input,
+or the explicit `--holdings-data` path. Exact-ISIN exchange quotes and then the
+security master supply ticker metadata for unchanged/history-only holdings.
+This does not expand the movement-price coverage denominator or add holdings
+price columns. Historical tickers are identified in tooltips; unavailable
+quotes or tickers display `—` while stock rows and reported quantities remain.
+Bosch's verified split/ISIN alias applies only from 23 December 2026; source
+holdings quantities are never rewritten. TVS's matured preference share uses
+its own ticker, never the ordinary-equity quote. The 99% price and market-cap
+gates remain unchanged. See [the category/ticker decision](docs/decisions/2026-12-27-category-expansion-and-ticker-coverage.md).

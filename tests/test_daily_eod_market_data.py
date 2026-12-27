@@ -92,6 +92,55 @@ class MarketDataTests(unittest.TestCase):
             path.write_text(f"window.SCREENER_DATA = {json.dumps(payload)};\n")
             self.assertEqual(gm.load_screener_universe(path), {"INE1": "One", "INE2": "Two"})
 
+    def test_load_screener_universe_unions_all_categories_and_legacy_data(self):
+        payload = {
+            "data": {"2026-11": [{"isin": "INE1", "name": "One"}]},
+            "categories": {
+                "small_cap": {
+                    "data": {
+                        "2026-10": [{"isin": "INE1", "name": "One Renamed"}],
+                        "2026-11": [{"isin": "INE1", "name": "One"}],
+                    }
+                },
+                "large_cap": {
+                    "data": {"2026-11": [{"isin": "INE2", "name": "Two"}]}
+                },
+                "mid_cap": {
+                    "data": {"2026-11": [{"isin": "INE2", "name": "Two Mid"}]}
+                },
+                "multi_cap": {
+                    "data": {"2026-11": [{"isin": "INE3", "name": "Three"}]}
+                },
+            },
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "data.js"
+            path.write_text(f"window.SCREENER_DATA = {json.dumps(payload)};\n")
+            self.assertEqual(
+                gm.load_screener_universe(path),
+                {"INE1": "One", "INE2": "Two", "INE3": "Three"},
+            )
+
+    def test_payload_universe_hash_ignores_names_and_orders_isins(self):
+        files = downloads(
+            [quote("INE1", "NSE", "ONE", "100", "101")],
+            [],
+            [{"ISIN": "INE1", "IssdCptl": "10000000"}],
+        )
+        first = gm.build_payload(
+            {"INE1": "One", "INE2": "Two"},
+            gm.dt.date(2026, 12, 8),
+            files,
+            gm.dt.datetime(2026, 12, 8, 18, 0, tzinfo=gm.INDIA_TZ),
+        )
+        second = gm.build_payload(
+            {"ine2": "Two Renamed", "INE1": "One"},
+            gm.dt.date(2026, 12, 8),
+            files,
+            gm.dt.datetime(2026, 12, 8, 18, 0, tzinfo=gm.INDIA_TZ),
+        )
+        self.assertEqual(first["coverage"]["universeSha256"], second["coverage"]["universeSha256"])
+
     def test_nse_is_primary_and_bse_is_fallback(self):
         files = downloads(
             [quote("INE1", "NSE", "ONE", "100", "101")],
@@ -215,12 +264,34 @@ class MarketDataTests(unittest.TestCase):
         with self.assertRaisesRegex(gm.SourceError, "missing required columns: IssdCptl"):
             gm.build_payload({"INE1": "One"}, gm.dt.date(2026, 12, 8), files)
 
-    def test_duplicate_date_returns_no_changes_before_coverage_checks(self):
+    def test_same_date_degraded_universe_cannot_bypass_coverage_checks(self):
         candidate = publication_payload(
             "2026-12-08", coverage(1, 0, 0, [{"isin": "INE1", "name": "One"}])
         )
         previous = previous_manifest("2026-12-08", coverage(100, 100, 100))
-        self.assertEqual(gm.validate_publication(candidate, previous), "no_changes")
+        with self.assertRaisesRegex(gm.SourceError, "Price coverage"):
+            gm.validate_publication(candidate, previous)
+
+    def test_same_date_expanded_universe_is_evaluated_instead_of_no_changes(self):
+        previous = previous_manifest(
+            "2026-12-24",
+            {**coverage(443, 443, 443), "universeSha256": "a" * 64},
+        )
+        larger = publication_payload(
+            "2026-12-24",
+            {**coverage(444, 444, 444), "universeSha256": "b" * 64},
+        )
+        self.assertEqual(gm.validate_publication(larger, previous), "publish")
+
+        legacy_previous = previous_manifest("2026-12-24", coverage(443, 443, 443))
+        legacy_larger = publication_payload("2026-12-24", coverage(444, 444, 444))
+        self.assertEqual(gm.validate_publication(legacy_larger, legacy_previous), "publish")
+
+        same_count_changed = publication_payload(
+            "2026-12-24",
+            {**coverage(443, 443, 443), "universeSha256": "b" * 64},
+        )
+        self.assertEqual(gm.validate_publication(same_count_changed, previous), "publish")
 
     def test_older_candidate_is_rejected(self):
         candidate = publication_payload("2026-12-07", coverage(100, 100, 100))
@@ -284,7 +355,10 @@ class MarketDataTests(unittest.TestCase):
             )
             output.write_text("last-good-output\n")
             manifest.write_text(
-                json.dumps(previous_manifest("2026-12-08", coverage(1, 1, 1)))
+                json.dumps(previous_manifest(
+                    "2026-12-08",
+                    gm.build_payload({"INE1": "One"}, gm.dt.date(2026, 12, 8), files)["coverage"],
+                ))
             )
 
             with (
@@ -310,6 +384,90 @@ class MarketDataTests(unittest.TestCase):
             write_outputs.assert_not_called()
             preserve_downloads.assert_not_called()
             self.assertFalse(raw_dir.exists())
+
+    def test_holdings_only_tickers_do_not_expand_price_coverage(self):
+        files = downloads(
+            [quote("INE1", "NSE", "ONE", "100", "101"),
+             quote("INE2", "NSE", "TWO", "200", "201")],
+            [], [{"ISIN": "INE1", "IssdCptl": "10000000"}],
+        )
+        payload = gm.build_payload(
+            {"INE1": "One"}, gm.dt.date(2026, 12, 8), files,
+            symbol_universe={"INE2": "Unchanged holding", "INE3": "Unknown IPO"},
+        )
+        self.assertEqual(set(payload["securities"]), {"INE1"})
+        self.assertEqual(payload["coverage"]["requested"], 1)
+        self.assertEqual(payload["coverage"]["priced"], 1)
+        self.assertEqual(payload["symbols"]["INE2"]["symbol"], "TWO")
+        self.assertNotIn("INE3", payload["symbols"])
+        self.assertEqual(payload["coverage"]["symbolsRequested"], 3)
+        self.assertEqual(payload["coverage"]["symbolsMapped"], 2)
+
+    def test_master_ticker_can_be_historical_without_a_price(self):
+        files = downloads([], [], [])
+        body = csv_bytes(
+            ["ISIN", "IssdCptl", "TckrSymb", "SctySrs", "DelFlg"],
+            [{"ISIN": "INE494B04019", "IssdCptl": "100", "TckrSymb": "TVSMNCRPS",
+              "SctySrs": "P1", "DelFlg": "Y"}],
+        )
+        files[2] = gm.Download("securityMaster", "master.gz", "https://master.test", gzip.compress(body))
+        payload = gm.build_payload(
+            {"INE494B04019": "Preference shares"}, gm.dt.date(2026, 12, 24), files,
+        )
+        self.assertEqual(payload["symbols"]["INE494B04019"]["symbol"], "TVSMNCRPS")
+        self.assertTrue(payload["symbols"]["INE494B04019"]["historical"])
+        self.assertIsNone(payload["securities"]["INE494B04019"]["ltp"])
+        self.assertIsNone(payload["securities"]["INE494B04019"]["marketCapCr"])
+        self.assertEqual(payload["coverage"]["unexpectedUnmatchedCount"], 0)
+
+    def test_ambiguous_master_symbols_are_not_guessed(self):
+        body = csv_bytes(
+            ["ISIN", "IssdCptl", "TckrSymb", "DelFlg"],
+            [{"ISIN": "INE1", "IssdCptl": "100", "TckrSymb": symbol, "DelFlg": "N"}
+             for symbol in ("ONE", "DIFFERENT")],
+        )
+        symbols = gm.parse_security_symbols(gm.Download(
+            "securityMaster", "master.gz", "https://master.test", gzip.compress(body),
+        ))
+        self.assertNotIn("INE1", symbols)
+
+    def test_bosch_alias_applies_only_from_official_ex_date(self):
+        files = downloads(
+            [quote("INE323A01026", "NSE", "BOSCH-OLD", "100", "101"),
+             quote("INE323A01034", "NSE", "BOSCHLTD", "20", "21")],
+            [], [],
+        )
+        before = gm.build_payload({"INE323A01026": "Bosch"}, gm.dt.date(2026, 12, 22), files)
+        after = gm.build_payload({"INE323A01026": "Bosch"}, gm.dt.date(2026, 12, 23), files)
+        self.assertEqual(before["securities"]["INE323A01026"]["symbol"], "BOSCH-OLD")
+        self.assertEqual(after["securities"]["INE323A01026"]["symbol"], "BOSCHLTD")
+        self.assertEqual(after["symbols"]["INE323A01026"]["exchangeIsin"], "INE323A01034")
+
+    def test_same_day_new_holdings_tickers_require_publication(self):
+        baseline = {**coverage(1, 1, 1), "universeSha256": "same", "symbolUniverseSha256": "old", "symbolsMapped": 1}
+        candidate = {**baseline, "symbolUniverseSha256": "new", "symbolsMapped": 2}
+        self.assertEqual(gm.validate_publication(
+            publication_payload("2026-12-24", candidate), previous_manifest("2026-12-24", baseline),
+        ), "publish")
+        self.assertEqual(gm.validate_publication(
+            publication_payload("2026-12-24", candidate), previous_manifest("2026-12-24", candidate),
+        ), "no_changes")
+
+    def test_holdings_ticker_input_reads_all_schemes_and_rejects_bad_json(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "holdings.json"
+            path.write_text(json.dumps({"schemes": {
+                "A": {"holdings": [{"isin": "INE1", "name": "One"}]},
+                "B": {"holdings": [{"isin": "INE2", "name": "Two"}]},
+            }}))
+            self.assertEqual(gm.load_holdings_symbol_universe(path), {"INE1": "One", "INE2": "Two"})
+            path.write_text('{"schemes": []}')
+            with self.assertRaises(gm.SourceError):
+                gm.load_holdings_symbol_universe(path)
+            for malformed in [{"A": {"holdings": None}}, {"A": {"holdings": ["invalid"]}}]:
+                path.write_text(json.dumps({"schemes": malformed}))
+                with self.assertRaises(gm.SourceError):
+                    gm.load_holdings_symbol_universe(path)
 
     def test_atomic_output_failure_restores_both_last_good_files(self):
         with tempfile.TemporaryDirectory() as folder:

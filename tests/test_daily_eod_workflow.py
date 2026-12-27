@@ -44,6 +44,7 @@ class DailyEodWorkflowTests(unittest.TestCase):
         self.assertIn("tests.test_daily_eod_market_data", self.text)
         self.assertIn("build_daily_eod_market_data.py", self.text)
         self.assertIn("--manifest market-data/manifest.json", self.text)
+        self.assertIn('--holdings-data "$GITHUB_WORKSPACE/stocks-to-read-ui/scheme_holdings_data.json"', self.text)
 
     def test_retains_audit_evidence_for_thirty_days(self):
         self.assertIn("actions/upload-artifact@v4", self.text)

@@ -10,7 +10,8 @@ Price priority is NSE first, followed by BSE.  Market capitalisation uses the
 official closing price and issued-share count from the NSE/BSE interoperability
 security master.  The last traded price is retained separately for display.
 
-Input: portfolio_movement_data.js plus official NSE and BSE daily files.
+Input: portfolio_movement_data.js, optional holdings JSON for ticker metadata,
+and official NSE and BSE daily files.
 Output: daily EOD prices, market caps, raw source files, and an audit manifest.
 Run: python3 build_daily_eod_market_data.py
 """
@@ -82,12 +83,18 @@ KNOWN_UNMATCHED_SECURITIES = {
     # Present in the official security master but absent from recent daily
     # bhavcopies; retain the holding with no invented market price.
     "INE934C01018": "Dr Agarwal's Eye Hospital Ltd.",
+    # NSE/CML/75827 suspended this distinct preference-share instrument on
+    # 2026-08-21 for maturity. Its ordinary-equity quote is not a substitute.
+    "INE494B04019": "TVS Motor Company Limited matured preference shares",
 }
 SOURCE_TO_EXCHANGE_ISIN_ALIASES = {
     # LIC and DSP workbooks identify S.P. Apparels with this older source ISIN;
     # current NSE/BSE bhavcopies and the security master use INE212I01024.
     "INE212I01016": "INE212I01024",
+    # NSE/CML/78084 and MSE/LIST/20305/2026 confirm the Bosch split/ISIN change.
+    "INE323A01026": "INE323A01034",
 }
+SOURCE_ISIN_ALIAS_EFFECTIVE_DATES = {"INE323A01026": "2026-12-23"}
 
 
 class SourceError(RuntimeError):
@@ -161,14 +168,60 @@ def load_screener_universe(path: Path) -> dict[str, str]:
         raise SourceError(f"Invalid screener JSON payload in {path}") from exc
 
     universe: dict[str, str] = {}
-    for rows in payload.get("data", {}).values():
-        for row in rows:
-            isin = str(row.get("isin") or "").strip().upper()
-            if isin:
-                universe.setdefault(isin, str(row.get("name") or "").strip())
+
+    def collect(data: Any) -> None:
+        if not isinstance(data, dict):
+            return
+        for rows in data.values():
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                isin = str(row.get("isin") or "").strip().upper()
+                if isin:
+                    universe.setdefault(isin, str(row.get("name") or "").strip())
+
+    # Legacy top-level data remains supported; category payloads cover the
+    # complete union across Small, Large, Mid, and Multi Cap movement rows.
+    collect(payload.get("data", {}))
+    categories = payload.get("categories")
+    if isinstance(categories, dict):
+        for category in categories.values():
+            if isinstance(category, dict):
+                collect(category.get("data", {}))
     if not universe:
         raise SourceError(f"No ISINs were found in {path}")
     return universe
+
+
+def load_holdings_symbol_universe(path: Path) -> dict[str, str]:
+    """Read holdings identities for ticker lookup, without expanding price gates."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        schemes = payload["schemes"]
+        if not isinstance(schemes, dict):
+            raise ValueError("schemes must be an object")
+        result: dict[str, str] = {}
+        for scheme in schemes.values():
+            if not isinstance(scheme, dict) or not isinstance(scheme.get("holdings"), list):
+                raise ValueError("each scheme must contain a holdings array")
+            for row in scheme["holdings"]:
+                if not isinstance(row, dict):
+                    raise ValueError("each holding must be an object")
+                isin = str(row.get("isin") or "").strip().upper()
+                if isin:
+                    result.setdefault(isin, str(row.get("name") or "").strip())
+        return result
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise SourceError(f"Could not read holdings ticker input {path}: {exc}") from exc
+
+
+def exchange_isin_for(isin: str, trade_date: dt.date) -> str:
+    effective = SOURCE_ISIN_ALIAS_EFFECTIVE_DATES.get(isin)
+    if effective and trade_date.isoformat() < effective:
+        return isin
+    return SOURCE_TO_EXCHANGE_ISIN_ALIASES.get(isin, isin)
 
 
 def urls_for(trade_date: dt.date) -> dict[str, tuple[str, str]]:
@@ -336,6 +389,38 @@ def parse_issued_shares(download: Download) -> dict[str, float]:
     return issued
 
 
+def parse_security_symbols(download: Download) -> dict[str, dict[str, Any]]:
+    """Keep exact-ISIN symbols, including clearly marked historical instruments."""
+    grouped: dict[str, list[dict[str, str]]] = {}
+    for row in validated_csv_rows(
+        gzip.decompress(download.body),
+        source="interoperability security master",
+        required={"ISIN", "IssdCptl"},
+    ):
+        isin = str(row.get("ISIN") or "").strip().upper()
+        symbol = str(row.get("TckrSymb") or "").strip()
+        if isin and symbol:
+            grouped.setdefault(isin, []).append(row)
+    result: dict[str, dict[str, Any]] = {}
+    for isin, rows in grouped.items():
+        active = [row for row in rows if str(row.get("DelFlg") or "").upper() != "Y"]
+        selected = active or rows
+        symbols = {str(row["TckrSymb"]).strip() for row in selected}
+        if len(symbols) != 1:
+            continue  # Ambiguous master symbols are never chosen by file order.
+        row = min(selected, key=lambda item: (
+            NSE_SERIES_PRIORITY.get(str(item.get("SctySrs") or "").upper(), 99),
+            str(item.get("SctySrs") or ""),
+        ))
+        result[isin] = {
+            "symbol": next(iter(symbols)),
+            "series": str(row.get("SctySrs") or "").strip(),
+            "source": "securityMaster",
+            "historical": not bool(active),
+        }
+    return result
+
+
 def clean_number(value: float, decimals: int) -> int | float:
     rounded = round(value, decimals)
     return int(rounded) if rounded.is_integer() else rounded
@@ -346,11 +431,26 @@ def build_payload(
     trade_date: dt.date,
     downloads: list[Download],
     generated_at: dt.datetime | None = None,
+    symbol_universe: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     by_key = {item.key: item for item in downloads}
     nse_quotes = parse_quotes(by_key["nseBhavcopy"], "NSE")
     bse_quotes = parse_quotes(by_key["bseBhavcopy"], "BSE")
     issued_shares = parse_issued_shares(by_key["securityMaster"])
+    master_symbols = parse_security_symbols(by_key["securityMaster"])
+    symbol_requests = {**universe, **(symbol_universe or {})}
+    symbols: dict[str, dict[str, Any]] = {}
+    for isin in sorted(symbol_requests):
+        exchange_isin = exchange_isin_for(isin, trade_date)
+        quote = nse_quotes.get(exchange_isin) or bse_quotes.get(exchange_isin)
+        if quote and quote.symbol:
+            metadata = {"symbol": quote.symbol, "series": quote.series,
+                        "source": f"{quote.exchange} bhavcopy", "historical": False}
+        else:
+            metadata = master_symbols.get(exchange_isin)
+        if metadata:
+            symbols[isin] = {**metadata, "exchangeIsin": exchange_isin,
+                             "asOf": trade_date.isoformat()}
 
     securities: dict[str, dict[str, Any]] = {}
     nse_count = 0
@@ -359,7 +459,7 @@ def build_payload(
     unmatched: list[dict[str, str]] = []
 
     for isin, name in sorted(universe.items()):
-        exchange_isin = SOURCE_TO_EXCHANGE_ISIN_ALIASES.get(isin, isin)
+        exchange_isin = exchange_isin_for(isin, trade_date)
         quote = nse_quotes.get(exchange_isin) or bse_quotes.get(exchange_isin)
         shares = issued_shares.get(exchange_isin)
         if quote is None:
@@ -412,6 +512,9 @@ def build_payload(
             "marketCapFormula": "ClsPric * IssdCptl / 10000000 (INR crore)",
             "securityKey": "ISIN",
             "isinAliases": SOURCE_TO_EXCHANGE_ISIN_ALIASES,
+            "isinAliasEffectiveDates": SOURCE_ISIN_ALIAS_EFFECTIVE_DATES,
+            "tickerSources": ["exact-ISIN NSE/BSE quote", "exact-ISIN security master"],
+            "tickerScope": "Movement and holdings identities; historical symbols are marked. Ticker-only records do not enter price coverage or imply a current quote.",
             "publicationGates": {
                 "minimumPriceCoverage": MIN_PRICE_COVERAGE,
                 "minimumMarketCapCoverage": MIN_MARKET_CAP_COVERAGE,
@@ -420,6 +523,10 @@ def build_payload(
         },
         "coverage": {
             "requested": len(universe),
+            "universeSha256": universe_sha256(universe),
+            "symbolUniverseSha256": universe_sha256(symbol_requests),
+            "symbolsRequested": len(symbol_requests),
+            "symbolsMapped": len(symbols),
             "priced": priced,
             "nse": nse_count,
             "bseFallback": bse_count,
@@ -432,6 +539,7 @@ def build_payload(
             "unexpectedUnmatched": unexpected_unmatched,
         },
         "securities": securities,
+        "symbols": symbols,
     }
 
 
@@ -500,6 +608,54 @@ def unmatched_isins(coverage: dict[str, Any], *, source: str) -> set[str]:
     return result
 
 
+def universe_sha256(universe: dict[str, str]) -> str:
+    """Hash the ordered movement ISIN universe without retaining names."""
+    return hashlib.sha256(
+        "\n".join(sorted(str(isin).strip().upper() for isin in universe)).encode("utf-8")
+    ).hexdigest()
+
+
+def same_day_snapshot_matches(
+    candidate_coverage: dict[str, Any], previous_coverage: Any
+) -> bool:
+    """Return True only when the same-day identities and coverage are unchanged.
+
+    A newly added movement ISIN increases the requested universe (and changes
+    its hash); it must be evaluated through publication gates rather than
+    hidden behind a same-date no-change shortcut. Legacy manifests without a
+    universe hash still compare requested counts and unmatched ISINs.
+    """
+    if not isinstance(previous_coverage, dict):
+        return False
+    try:
+        candidate_requested = int(candidate_coverage["requested"])
+        previous_requested = int(previous_coverage["requested"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if candidate_requested <= 0 or previous_requested <= 0:
+        return False
+    if candidate_requested != previous_requested:
+        return False
+    try:
+        candidate_unmatched = unmatched_isins(candidate_coverage, source="candidate")
+        previous_unmatched = unmatched_isins(previous_coverage, source="previous")
+    except SourceError:
+        return False
+    if candidate_unmatched != previous_unmatched:
+        return False
+    for field in ("priced", "marketCap", "symbolUniverseSha256", "symbolsMapped"):
+        if field in candidate_coverage and candidate_coverage[field] != previous_coverage.get(field):
+            return False
+    candidate_hash = candidate_coverage.get("universeSha256")
+    previous_hash = previous_coverage.get("universeSha256")
+    if candidate_hash and previous_hash:
+        if candidate_hash != previous_hash:
+            return False
+        return True
+    # Legacy manifests without hashes still require identical counts and gaps.
+    return True
+
+
 def validate_publication(
     payload: dict[str, Any],
     previous_manifest: dict[str, Any] | None,
@@ -516,11 +672,14 @@ def validate_publication(
     if not isinstance(coverage, dict):
         raise SourceError("Generated market-data payload has invalid coverage data")
 
+    previous_coverage_for_same_day = None
     if previous_manifest is not None:
         previous_date = dt.date.fromisoformat(str(previous_manifest["asOf"]))
         if candidate_date == previous_date:
-            return "no_changes"
-        if candidate_date < previous_date:
+            previous_coverage_for_same_day = previous_manifest.get("coverage")
+            if same_day_snapshot_matches(coverage, previous_coverage_for_same_day):
+                return "no_changes"
+        elif candidate_date < previous_date:
             raise SourceError(
                 f"Refusing to replace newer market data {previous_date} with older data {candidate_date}"
             )
@@ -714,6 +873,11 @@ def main(argv: list[str] | None = None) -> int:
         help="daily JavaScript payload to write atomically",
     )
     parser.add_argument(
+        "--holdings-data",
+        type=Path,
+        help="holdings JSON used only for tickers; defaults to scheme_holdings_data.json beside the screener input when present",
+    )
+    parser.add_argument(
         "--manifest",
         type=Path,
         default=Path("market-data/manifest.json"),
@@ -744,10 +908,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         previous_manifest = load_previous_manifest(args.manifest)
         universe = load_screener_universe(args.screener_data)
+        holdings_path = args.holdings_data or args.screener_data.with_name("scheme_holdings_data.json")
+        symbol_universe = (
+            load_holdings_symbol_universe(holdings_path)
+            if args.holdings_data is not None or holdings_path.is_file() else None
+        )
         trade_date, downloads, attempted_failures = latest_complete_day(
             Http(timeout=args.timeout), start_date, args.lookback_days
         )
-        payload = build_payload(universe, trade_date, downloads)
+        payload = build_payload(universe, trade_date, downloads, symbol_universe=symbol_universe)
         decision = validate_publication(payload, previous_manifest)
         if decision == "no_changes":
             print(

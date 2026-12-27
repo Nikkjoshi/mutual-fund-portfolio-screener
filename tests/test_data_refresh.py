@@ -67,6 +67,58 @@ class DataRefreshTests(unittest.TestCase):
             )
             self.assertFalse(refresh.output_details(staged, live)["changed"])
 
+    def test_validate_generated_outputs_requires_category_contract(self):
+        import stage_category_scheme_expansion as category_stage
+        fixture = category_stage.build_contract_fixture()
+        with tempfile.TemporaryDirectory() as folder:
+            staged = Path(folder)
+            (staged / refresh.MOVEMENT_JS).write_text(
+                "window.SCREENER_DATA = "
+                + json.dumps(fixture["movement"], ensure_ascii=False, separators=(",", ":"))
+                + ";\n",
+                encoding="utf-8",
+            )
+            compact = json.dumps(fixture["holdings"], ensure_ascii=False, separators=(",", ":"))
+            (staged / refresh.SCHEME_JSON).write_text(compact + "\n", encoding="utf-8")
+            (staged / refresh.SCHEME_JS).write_text(
+                "window.SCHEME_HOLDINGS_DATA = " + compact + ";\n", encoding="utf-8"
+            )
+            refresh.validate_generated_outputs(staged, "2026-10")
+
+            broken = json.loads(json.dumps(fixture["movement"]))
+            broken["categories"]["large_cap"]["schemeCoverage"]["ITI Large Cap"]["category"] = "mid_cap"
+            (staged / refresh.MOVEMENT_JS).write_text(
+                "window.SCREENER_DATA = " + json.dumps(broken) + ";\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(refresh.RefreshError, "not scoped"):
+                refresh.validate_generated_outputs(staged, "2026-10")
+
+            broken_holdings = json.loads(json.dumps(fixture["holdings"]))
+            broken_holdings["categories"].pop("large_cap")
+            broken_holdings["categoryOrder"] = [
+                category for category in broken_holdings["categoryOrder"]
+                if category != "large_cap"
+            ]
+            compact = json.dumps(broken_holdings)
+            (staged / refresh.MOVEMENT_JS).write_text(
+                "window.SCREENER_DATA = "
+                + json.dumps(fixture["movement"], ensure_ascii=False, separators=(",", ":"))
+                + ";\n",
+                encoding="utf-8",
+            )
+            (staged / refresh.SCHEME_JSON).write_text(compact + "\n", encoding="utf-8")
+            (staged / refresh.SCHEME_JS).write_text(
+                "window.SCHEME_HOLDINGS_DATA = " + compact + ";\n", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(refresh.RefreshError, "map every scheme"):
+                refresh.validate_generated_outputs(staged, "2026-10")
+
+    def test_merge_requires_complete_coverage_across_categories(self):
+        base = {"months": ["2026-09", "2026-10"], "coverage": [], "normalized": []}
+        with self.assertRaisesRegex(RuntimeError, "cannot publish an incomplete holdings workbook"):
+            normalized.merge_history(base, [], [], ["2026-10"])
+
     def test_incremental_merge_replaces_refreshed_month(self):
         base = {
             "months": ["2026-09", "2026-10"],

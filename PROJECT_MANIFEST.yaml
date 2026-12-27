@@ -62,9 +62,9 @@ pipeline:
   - step: 6
     name: Build daily EOD market data
     file: build_daily_eod_market_data.py
-    input: Portfolio movement ISINs and official NSE/BSE files
+    input: Union of category movement ISINs, holdings identities for ticker-only lookup, and official NSE/BSE files
     output: stocks-to-read-ui/daily_eod_market_data.js and market-data audit files
-    status: Loaded by the website and joined to portfolio movements by ISIN
+    status: Joined by ISIN; price coverage excludes holdings-only identities; historical security-master tickers never imply a quote
 
   - step: 7
     name: Display the screener website
@@ -79,8 +79,9 @@ tracking:
   purpose: Track monthly portfolio-disclosure coverage across AMFI-listed mutual fund houses, one scheme per row
   input: AMFI portfolio-disclosure directory and current scheme coverage
   sheets: Tracker, Summary, Guide
-  snapshot: "2026-12-24"
+  snapshot: "2026-12-27"
   scheme_expansion_plan: plans/add_small_cap_schemes.md
+  category_expansion_plan: plans/add_large_mid_multi_cap_schemes.md
   source_registry: data/amc_disclosure_sources.json
 
 scheme_expansion:
@@ -92,6 +93,17 @@ scheme_expansion:
   source_map: plans/t01_disclosure_source_map.md
   bandhan_decision: docs/decisions/2026-12-25-defer-bandhan-small-cap.md
   market_data_coverage_decision: docs/decisions/2026-12-25-expanded-market-data-coverage.md
+
+category_expansion:
+  controller: stage_category_scheme_expansion.py
+  purpose: Reuse verified shared AMC workbooks offline for 17 Large Cap, Mid Cap, and Multi Cap schemes without changing Small Cap history
+  input: data/normalized_holdings.json plus downloads/ then outputs/small-cap-expansion/downloads/; conflicts and checksum errors block
+  output: outputs/category-expansion/normalized_holdings.json, site/, category_expansion_report.json, and category_contract_fixture.json
+  validation: tests/test_category_schemes.py
+  plan: plans/add_large_mid_multi_cap_schemes.md
+  supported_counts: {small_cap: 13, large_cap: 5, mid_cap: 6, multi_cap: 6}
+  source_rule: Shared download identity is separate from scheme identity; month, hash, archive member, sheet, and source row remain auditable
+  decision: docs/decisions/2026-12-27-category-expansion-and-ticker-coverage.md
 
 important_rules:
   - Original AMC files under downloads/ are the immutable raw source.
