@@ -91,6 +91,13 @@ table caption {
 h1 { margin-bottom: 7px; font-size: clamp(1.75rem, 2.6vw, 2.2rem); font-weight: 680; letter-spacing: -.025em; line-height: 1.12; }
 .page-description { max-width: 850px; margin-bottom: 9px; color: #3f4c46; font-size: .98rem; line-height: 1.5; }
 .metadata-line { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; color: #46534d; font-size: .84rem; font-weight: 620; line-height: 1.45; }
+.market-freshness { margin: 18px 0 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); padding: 10px 12px; }
+.market-freshness-summary { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; row-gap: 5px; color: #3f4c46; font-size: .82rem; line-height: 1.45; }
+.market-freshness-summary strong { color: var(--ink); }
+.market-freshness-label { font-weight: 700; }
+.market-freshness p { margin: 4px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.5; }
+.market-freshness[data-state="stale"], .market-freshness[data-state="unavailable"] { border-color: #d8b65a; background: #fff8e8; }
+.market-freshness[data-state="stale"] .market-freshness-label, .market-freshness[data-state="unavailable"] .market-freshness-label { color: #78500a; }
 .global-month-control { width: 220px; flex: 0 0 auto; }
 .global-month-control label,
 .filter-bar label,

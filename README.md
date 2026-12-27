@@ -22,6 +22,11 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 
 The website loads monthly portfolio movements, scheme holdings history, and daily EOD market data, joined by ISIN.
 
+The market-price panel shows the EOD date separately from monthly factsheets.
+It warns when that date is more than three calendar days old in India; weekends
+and market holidays count. These are not live quotes. The warning never changes
+holdings, filters out stocks, or replaces unavailable prices with zero.
+
 ## Supported categories
 
 The website has Small Cap (13 schemes), Large Cap (5), Mid Cap (6), and Multi
@@ -110,6 +115,8 @@ a temporary replica. They verify pre-launch blanks, explicit zero holdings,
 ISIN review, incremental no-ops and safe rejection of missing sources or invalid
 hashes/months. They do not contact AMCs or modify real downloads/website data.
 The full suite runs with `python3 -m unittest discover -s tests -v`.
+The separate browser date-policy unit tests run with
+`node --test tests/test_market_data_freshness.cjs`; GitHub validation runs both.
 
 ## Download monthly portfolios
 
