@@ -1,18 +1,20 @@
 # Add large-cap, mid-cap, and multi-cap schemes from existing raw disclosures
 
-Status: Implementation verified; Cloudflare preview configuration corrected; release PR #10 awaiting preview and production verification
+Status: Completed and released — all ten active tasks verified, including production
 Last updated: 2026-12-27
 
-Release: [PR #10](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/10).
-The supplied log for Cloudflare build `39a271ca-6ee2-4636-a372-74c74e0c5d7c`
-identified a missing `previews` block for the configured `npx wrangler preview`
-command. An empty block is now configured, with a regression test; assets and
-production settings remain unchanged. The updated candidate must pass required
-GitHub CI and the actual connected preview before merging.
-Public site: https://mutual-fund-portfolio-screener.nikhileshjoshi610.workers.dev/.
-Confirm the main-branch production build and live category pages separately
-after merging. The earlier failure was a hosting configuration issue, not a
-holdings-data or dependency-installation failure.
+Released on 2026-12-27 through [PR #10](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/10),
+merged as `bbbb4984ff1837b1b6b55365800065384c27f090`. Required GitHub CI,
+the connected Cloudflare preview, and the
+[production build](https://dash.cloudflare.com/f991edfa9240f6cc56e7ffb866123915/workers/services/view/mutual-fund-portfolio-screener/production/builds/aa71da1e-c744-4b81-aec5-75d358700974)
+passed. Production version: `361eb8bd-8ac7-476e-a5ee-07c5a9e66170`.
+The [public Multi Cap holdings view](https://mutual-fund-portfolio-screener.nikhileshjoshi610.workers.dev/index.html?category=multi_cap&view=holdings)
+and all seven other category/view combinations passed browser acceptance,
+including ticker lookup and missing-field row retention, with no page errors.
+All seven live website asset files matched the verified candidate by SHA-256.
+The initial preview failure was resolved by adding the required empty
+`previews` block; production settings and financial data were unchanged by
+that hosting correction.
 
 ## Verified implementation checkpoint
 
@@ -20,7 +22,7 @@ C01a, C01b, and C04–C10 pass local acceptance. Offline staging provides
 30 schemes (13/5/6/6), 78 added scheme-months, and 61 added comparisons.
 All 5,105 added ISIN/quantity records were reconciled to original source cells;
 Small Cap facts and original download hashes are unchanged. November's normal
-monthly refresh retains all four categories. All 143 tests pass when supplied
+monthly refresh retains all four categories. All 144 tests pass when supplied
 the original AMC fixtures (no skips). Browser acceptance covers all eight
 category/view combinations, navigation, ticker search, desktop/mobile,
 local-file fallback, missing source states, and unavailable market fields.
@@ -32,12 +34,11 @@ approved retaining rows and quantities with `—` for unavailable fields.
 The 99% gates and movement-only price scope are unchanged; see the
 [category/ticker decision](../docs/decisions/2026-12-27-category-expansion-and-ticker-coverage.md).
 
-C11 local acceptance is complete: the 17-row tracker extension preserves
+C11 is complete: the 17-row tracker extension preserves
 existing rows/styles/source links/dropdowns and recalculates the Summary;
 README, manifest, and roadmap describe the implementation. Production
-integration remains subject to the release PR's required CI and observed
-Cloudflare deployment/live checks. Do not infer deployment solely from this
-local checkpoint. Large & Mid Cap is optional, not incomplete release work.
+integration, deployment, asset checks, and live browser acceptance are verified
+above. Large & Mid Cap is optional, not incomplete release work.
 
 ## Goal
 
