@@ -53,6 +53,8 @@ categories through the canonical history.
 
 ## Publish the website
 
+Production: [Mutual Fund Portfolio Movement Screener](https://mutual-fund-portfolio-screener.nikhileshjoshi610.workers.dev/).
+
 The website is a static application. Its production release path is:
 
 1. Push this repository to GitHub using `main` as the production branch.

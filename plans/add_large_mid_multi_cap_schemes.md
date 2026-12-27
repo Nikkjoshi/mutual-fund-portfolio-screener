@@ -1,7 +1,17 @@
 # Add large-cap, mid-cap, and multi-cap schemes from existing raw disclosures
 
-Status: Implementation and local acceptance verified; production release uses the required PR/CI and deployment checks
+Status: Implementation and local acceptance verified; release PR #10 is blocked on Cloudflare preview diagnosis
 Last updated: 2026-12-27
+
+Release: [PR #10](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/10).
+Both required GitHub `test` checks pass, as do local Cloudflare preview and
+production dry runs. The connected Cloudflare preview build
+`39a271ca-6ee2-4636-a372-74c74e0c5d7c` failed without exposing its error in the
+GitHub summary. Main remains at `37a26a2`; the release PR has not been merged.
+Public site: https://mutual-fund-portfolio-screener.nikhileshjoshi610.workers.dev/.
+Obtain the authenticated build log before resolving C11's deployment/live-
+verification gate. Do not bypass the failed
+preview merely because earlier production builds succeeded.
 
 ## Verified implementation checkpoint
 
