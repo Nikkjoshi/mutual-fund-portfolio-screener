@@ -88,6 +88,7 @@ let holdingsLoadError = null;
 let currentCategory = "small_cap";
 let currentView = "movement";
 let marketDataError = "";
+let renderedMarketFreshness = "";
 
 const quantityFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
@@ -1031,6 +1032,9 @@ function activateState({ category, view, updateUrl = false, push = false } = {})
 
 function renderMarketFreshness() {
   const state = MarketFreshness.evaluate(marketData.asOf);
+  const signature = JSON.stringify(state);
+  if (signature === renderedMarketFreshness) return;
+  renderedMarketFreshness = signature;
   marketFreshness.dataset.state = state.status;
   marketFreshnessLabel.textContent = state.label;
   marketFreshnessExplanation.textContent = state.explanation;
