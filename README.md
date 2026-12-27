@@ -98,6 +98,19 @@ history under `data/`, downloads only the selected month, and opens a pull
 request if the website data changed. It does not deploy from its temporary
 branch; Cloudflare deploys after the reviewed pull request reaches `main`.
 
+### Verify the monthly pipeline offline
+
+```bash
+python3 -m unittest discover -s tests -p test_monthly_refresh_end_to_end.py -v
+```
+
+These CI-safe tests generate synthetic shared-AMC XLSX/ZIP disclosures for all
+30 schemes and run the real controller, normalization and both UI generators in
+a temporary replica. They verify pre-launch blanks, explicit zero holdings,
+ISIN review, incremental no-ops and safe rejection of missing sources or invalid
+hashes/months. They do not contact AMCs or modify real downloads/website data.
+The full suite runs with `python3 -m unittest discover -s tests -v`.
+
 ## Download monthly portfolios
 
 This is milestone 1 of the screener: fetch each AMC's original monthly Excel

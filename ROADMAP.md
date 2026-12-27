@@ -12,8 +12,11 @@
 - [x] Add a safe non-publishing monthly controller with a machine-readable report.
 - [x] Separate normalized holdings from the optional Excel review artifact.
 - [x] Add a coded completeness gate so an incomplete month cannot be published.
+- [x] Close superseded EOD PR #7 without merging (D08); history preserved, proposal queue cleared on 2026-12-27.
+- [ ] Verify the first five scheduled EOD runs (D06) and complete the prominent freshness/stale warning after its age policy is selected (D07).
+- [ ] Complete the 30-scheme monthly cloud proof (M01). First November trial stopped safely on Invesco HTTP 403 and Union connection refusal; audit artifacts retained, production unchanged.
+- [ ] Integrate five representative full-controller CI fixtures (M02); all 30 schemes and failure/no-op paths pass locally, required GitHub validation pending.
 - Record inconsistencies as GitHub Issues with the affected scheme, month, expected result, and evidence.
-- Add end-to-end tests using representative source workbooks.
 - Publish methodology, coverage, and data freshness clearly in the website.
 
 ## P2 — Automate and scale
@@ -22,8 +25,14 @@
 - [x] Separate holdings ticker metadata from price coverage; retain unavailable quotes without hiding financial holdings.
 - [ ] Consider Large & Mid Cap as a separately approved extension; it is not part of the four-category release.
 
-- Schedule daily EOD market-data refreshes.
-- Schedule monthly portfolio discovery and publication checks.
+- [x] Enable weekday EOD refreshes at 9:45 PM IST; operational verification remains D06, not a second implementation task.
+- [ ] Schedule monthly portfolio discovery and publication checks after M01/M02 and cadence/notification decisions (M03).
+- [ ] Set up durable raw-file archival in Supabase after the monthly cloud proof and project/credential choice (S01).
 - Split AMC connectors, scheme configuration, normalized holdings, and presentation outputs.
 - Move the canonical holdings layer to a versioned dataset or database before covering many categories.
+
+For current task states, evidence and the exact next-agent queue, use
+[P0_AUTOMATION_KANBAN.md](P0_AUTOMATION_KANBAN.md). The canonical normalized
+history is already versioned in Git; a database migration is a future scaling
+choice, not unfinished setup for the released 30-scheme static website.
 

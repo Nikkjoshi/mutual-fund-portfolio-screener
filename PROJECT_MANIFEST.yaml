@@ -21,6 +21,8 @@ automation:
   daily_eod_pr_rule: At most one open automation/eod-* pull request at a time
   operating_board: P0_AUTOMATION_KANBAN.md
   canonical_history: data/normalized_holdings.json
+  integration_validation: tests/test_monthly_refresh_end_to_end.py
+  integration_fixture_rule: Synthetic 30-scheme shared-AMC XLSX/ZIP files run the real monthly controller in a temporary replica; no network or original AMC fixtures required
 
 pipeline:
   - step: 1
