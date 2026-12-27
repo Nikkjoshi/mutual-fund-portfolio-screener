@@ -17,8 +17,8 @@ Supabase archival is not set up. Hosting/preview setup is complete.
 
 **Current priority:** Resolve M01's required-source access failures and rerun the
 30-scheme cloud refresh. M02 is complete and merged through #12. D07's agreed
-three-calendar-day warning is implemented and locally browser-verified; required
-CI/preview and the production release decision remain. Continue D06's scheduled
+three-calendar-day warning is implemented and browser-verified; required CI and
+the Cloudflare preview build passed. Production approval remains. Continue D06's scheduled
 review; only two of the required five scheduled runs have occurred.
 
 ## Current baseline — do not redo
@@ -57,9 +57,11 @@ review; only two of the required five scheduled runs have occurred.
    expanded universe. Also verify that a fresh bot-created PR actually runs the
    required CI (including any workflow-approval step); #7 shows no `test` check.
    Two pre-expansion scheduled successes are recorded below.
-3. **D07:** Finish required-CI/preview verification and obtain the production
-   release decision. The prominent date and >3 India-calendar-day warning are
-   implemented; the user selected this policy. Do not ask the age question again.
+3. **D07:** Obtain the production release decision for [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13),
+   then merge and verify live if approved. Required GitHub tests and Cloudflare
+   preview build passed. The prominent date and >3 India-calendar-day warning
+   are implemented; do not ask the age question again. Local review is available
+   at `http://127.0.0.1:8775/index.html` while this session's server is running.
 4. **M03:** Enable monthly discovery only after cloud/source blockers are resolved
    and cadence/notification choices are agreed. Do not rebuild existing parser
    and category contract tests.
@@ -135,7 +137,7 @@ M01 + Supabase credentials ── S01 Raw-file archive
 | D04 | P0 | Deliver the manual EOD workflow | `DONE` | `RELEASED` | None | [PR #3](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/3) merged as `3ad95464`; local tests, GitHub validation, post-merge push validation, and workflow activation passed. |
 | D05 | P0 | Prove one live EOD refresh | `DONE` | `RELEASED` | None | [Run 51561623711](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51561623711) validated official 2026-12-23 data; [PR #4](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/4) merged it, production deployment passed, and [run 51562517682](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51562517682) proved a duplicate is a clean no-op with no PR. |
 | D06 | P0 | Verify the enabled weekday EOD schedule | `VERIFY` | `RELEASED` | Three more scheduled executions and timing/CI review | Configured 9:45 PM IST, Monday-Friday. Two successful scheduled runs: [51668283390](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51668283390) produced #7; [51849312648](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51849312648) reported actual snapshot `NO_CHANGES`. D08 is cleared. Manual expanded-universe [52144470376](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144470376) passed: actual 2026-12-24 snapshot `NO_CHANGES`, no PR. It does not count as a scheduled execution. |
-| D07 | P1 | Complete prominent market freshness/stale warning | `VERIFY` | `VERIFYING` | Required CI/preview and production release decision | User selected >3 calendar days. Implemented visible EOD date and age across all views; India date, weekends/holidays counted, automatic midnight recheck. Eight JS tests and local browser checks pass (8 views, 390/320 px, invalid/future dates, missing quote rows). Existing prices/holdings unchanged. Not released yet. |
+| D07 | P1 | Complete prominent market freshness/stale warning | `VERIFY` | `READY TO INTEGRATE` | Production release approval | [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13): required push/PR tests and Cloudflare preview build passed. User selected >3 India-calendar days. Eight JS tests and local browser checks pass (8 views, 390/320 px, midnight/invalid/future dates, retained missing-quote rows). Prices/holdings unchanged; not released. Approve merge, then verify production before `DONE`. |
 | D08 | P0 | Resolve obsolete EOD PR #7 | `DONE` | `N/A` | None | [#7](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/7) closed as superseded on 2026-12-27; `mergedAt: null`, branch/history retained, open EOD queue empty. Future changed-candidate/required-CI proof stays under D06; do not fabricate a snapshot to test it. |
 | M01 | P1 | Prove the first monthly GitHub refresh | `BLOCKED` | `VERIFYING` | Invesco HTTP 403; Union connection refused | [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494), November 2026: 11 required AMC downloads, report/raw artifact retained, completeness gate rejected Invesco/Union missing sources; `outputs: []`, no PR or production change. Actionable failure feedback is obtained; complete 30-scheme cloud path is not yet proved. |
 | M02 | P1 | Complete representative monthly end-to-end CI fixtures | `DONE` | `RELEASED` | None | [#12](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/12) merged as `9c3846c`; branch/PR CI and [integrated validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144972004) passed. Five full-controller fixtures cover all 30 schemes, 13 shared sources, XLSX/ZIP/BOI Index, pre-launch/zero/ISIN history, incremental no-op and source/hash/month failures. 149 Python tests: OK, seven optional raw-file checks skipped. |
@@ -310,6 +312,12 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   category/view combinations, 390/320 px widths, an already-open midnight change,
   three invalid/future metadata cases and retained null-quote rows; no JS errors.
   Canonical holdings and EOD datasets were not edited.
+- **Integration readiness:** [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13)
+  has passing [PR validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52145973065),
+  push validation, and Cloudflare preview build
+  `573035aa-f72d-4b6a-a90b-0d988d7e47c1` for UI commit `bd18f70`.
+  Browser behavior was verified locally; the build result is not a claim of a
+  separate hosted-preview runtime check. No production publication yet.
 
 - **Outcome:** Website users can immediately tell whether market prices are current
   or stale.
@@ -322,8 +330,9 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   - Display a stale-data warning after an agreed age.
   - Keep missing quotes unavailable rather than zero.
   - Verify desktop and mobile presentation.
-- **Blocked by:** Required GitHub/preview checks and a production release
-  decision. Implementation is not a claim that the warning is already live.
+- **Blocked by:** Production release approval. Keep the PR open until the
+  integration/release decision; after merge verify the deployed date/age panel,
+  all category/view combinations and unchanged dataset hashes before `DONE`.
 
 ### D08 — Resolve the obsolete EOD review proposal
 
@@ -483,3 +492,4 @@ artifact, or production verification that supports the change.
 | 2026-12-27 | D06 | `VERIFY` | `VERIFY` | Manual run 52144470376 passed on the expanded inputs, actual snapshot `NO_CHANGES`, no PR; scheduled count remains 2/5. Duplicate path does not retain new raw files. |
 | 2026-12-27 | M02 | `IN PROGRESS` | `DONE` | #12 merged as 9c3846c; PR checks and integrated run 52144972004 passed, all five new controller fixtures ran in CI. |
 | 2026-12-27 | D07 | `READY` | `VERIFY` | User selected >3 India-calendar days. UI/helper implemented; eight JS tests plus desktop/mobile/date-boundary browser checks pass locally. CI/preview and production release decision remain. |
+| 2026-12-27 | D07 | `VERIFY` | `VERIFY` | #13 is ready to integrate: required push/PR tests and Cloudflare preview build passed. Safe-change-loop pauses before production pending explicit approval; no financial datasets or schedules changed. |
