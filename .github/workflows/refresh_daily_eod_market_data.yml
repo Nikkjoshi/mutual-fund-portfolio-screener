@@ -60,6 +60,7 @@ jobs:
           staging_root="$RUNNER_TEMP/eod-refresh"
           args=(
             --screener-data "$GITHUB_WORKSPACE/stocks-to-read-ui/portfolio_movement_data.js"
+            --holdings-data "$GITHUB_WORKSPACE/stocks-to-read-ui/scheme_holdings_data.json"
             --output stocks-to-read-ui/daily_eod_market_data.js
             --manifest market-data/manifest.json
             --raw-dir market-data/raw

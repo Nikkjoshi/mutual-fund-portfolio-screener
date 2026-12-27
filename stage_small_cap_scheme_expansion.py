@@ -3,7 +3,9 @@
 
 Input: existing normalized JSON and official disclosure months/scheme keys.
 Output: immutable raw downloads, expanded staged JSON/site, source audit report.
-Run: python3 stage_small_cap_scheme_expansion.py --output-dir outputs/small-cap-expansion
+Run: python3 stage_small_cap_scheme_expansion.py --output-dir outputs/small-cap-expansion --reuse-downloads
+Downloads require an explicit --allow-downloads flag; staged categories use
+stage_category_scheme_expansion.py and never need network access.
 """
 from __future__ import annotations
 
@@ -32,7 +34,19 @@ def load_generator(filename: str, name: str):
     return module
 
 
-def stage(base_path: Path, output: Path, downloads: Path, keys: list[str], reuse: bool = False) -> dict:
+def stage(
+    base_path: Path,
+    output: Path,
+    downloads: Path,
+    keys: list[str],
+    reuse: bool = False,
+    allow_downloads: bool = False,
+) -> dict:
+    if not reuse and not allow_downloads:
+        raise ValueError(
+            "Refusing to download AMC files without --allow-downloads; "
+            "pass --reuse-downloads for offline staging"
+        )
     downloader.register_additional_adapters()
     adapters = {a.key: a for a in downloader.ADAPTERS}
     unknown = set(keys) - set(adapters)
@@ -58,7 +72,10 @@ def stage(base_path: Path, output: Path, downloads: Path, keys: list[str], reuse
         base = json.loads(base_path.read_text(encoding="utf-8"))
         months = sorted(set(base["months"]) | set(MONTHS))
         with tempfile.TemporaryDirectory(prefix="stage-small-cap-") as temporary:
-            records, coverage = holdings.extract_months(downloads, months, Path(temporary))
+            schemes = [s for s in holdings.SCHEMES if s.key in keys]
+            records, coverage = holdings.extract_months(
+                downloads, months, Path(temporary), schemes=schemes
+            )
         records = [r for r in records if r["scheme_key"] in keys]
         coverage = [c for c in coverage if c["scheme_key"] in keys]
         combined_records = [r for r in base["normalized"] if r["scheme_key"] not in keys] + records
@@ -116,8 +133,20 @@ def main() -> int:
     parser.add_argument("--downloads", type=Path, default=ROOT / "outputs/small-cap-expansion/downloads")
     parser.add_argument("--schemes", nargs="+", default=["lic", "boi", "union", "absl", "dsp", "pgim", "mahindra", "bandhan"])
     parser.add_argument("--reuse-downloads", action="store_true")
+    parser.add_argument(
+        "--allow-downloads",
+        action="store_true",
+        help="explicitly allow live AMC downloads (not used for offline category staging)",
+    )
     args = parser.parse_args()
-    report = stage(args.base, args.output_dir, args.downloads, args.schemes, args.reuse_downloads)
+    report = stage(
+        args.base,
+        args.output_dir,
+        args.downloads,
+        args.schemes,
+        args.reuse_downloads,
+        args.allow_downloads,
+    )
     print(json.dumps({k: report[k] for k in ("status", "schemeCount", "site")}, indent=2))
     return 0
 

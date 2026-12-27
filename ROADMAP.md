@@ -18,6 +18,10 @@
 
 ## P2 — Automate and scale
 
+- [x] Reuse existing AMC files for four category views and 30 supported schemes, with offline source reconciliation and category-preserving refreshes.
+- [x] Separate holdings ticker metadata from price coverage; retain unavailable quotes without hiding financial holdings.
+- [ ] Consider Large & Mid Cap as a separately approved extension; it is not part of the four-category release.
+
 - Schedule daily EOD market-data refreshes.
 - Schedule monthly portfolio discovery and publication checks.
 - Split AMC connectors, scheme configuration, normalized holdings, and presentation outputs.

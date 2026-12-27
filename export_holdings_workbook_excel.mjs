@@ -13,8 +13,19 @@ const data = JSON.parse(await fs.readFile(dataPath, "utf8"));
 const workbook = Workbook.create();
 
 const funds = data.scheme_definitions.map((scheme) => ({
-  key: scheme.key, tab: scheme.output_name, title: scheme.display_name,
+  key: scheme.key,
+  tab: scheme.output_name,
+  title: scheme.display_name,
+  category: scheme.category || "small_cap",
 }));
+const tabs = new Set();
+for (const fund of funds) {
+  if (!fund.tab || fund.tab.length > 31 || /[\\/?*[\]:]/.test(fund.tab)) {
+    throw new Error(`Invalid Excel tab name: ${fund.tab}`);
+  }
+  if (tabs.has(fund.tab)) throw new Error(`Duplicate Excel tab name: ${fund.tab}`);
+  tabs.add(fund.tab);
+}
 
 const darkBlue = "#17365D";
 const bodyFont = "Arial";
@@ -63,6 +74,9 @@ for (const fund of funds) {
 
   sheet.showGridLines = false;
   sheet.tabColor = darkBlue;
+  sheet.getRange("A1").values = [[fund.category]];
+  sheet.getRange("B1").values = [[fund.key]];
+  sheet.getRange("A1:B1").format.font = { name: bodyFont, size: 9, color: "#7F7F7F" };
   sheet.getRange("A2").values = [[fund.title]];
   sheet.getRange("A2").format.font = { name: bodyFont, size: 14, bold: true, color: darkBlue };
   sheet.getRange("A3").values = [[

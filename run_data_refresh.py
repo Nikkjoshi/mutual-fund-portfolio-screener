@@ -168,6 +168,13 @@ def command_stage(
         raise RefreshError(f"stage failed: {name}")
 
 
+def previous_month_key(month: str) -> str:
+    year, number = map(int, month.split("-"))
+    if number == 1:
+        return f"{year - 1:04d}-12"
+    return f"{year:04d}-{number - 1:02d}"
+
+
 def validate_generated_outputs(staged_site: Path, target_month: str) -> None:
     movement_path = staged_site / MOVEMENT_JS
     movement_text = movement_path.read_text(encoding="utf-8").strip()
@@ -175,16 +182,59 @@ def validate_generated_outputs(staged_site: Path, target_month: str) -> None:
     if not movement_text.startswith(prefix) or not movement_text.endswith(";"):
         raise RefreshError("generated portfolio movement JavaScript is invalid")
     movement = json.loads(movement_text[len(prefix) : -1])
+    if movement.get("contractVersion") != 2:
+        raise RefreshError("generated movement data does not use the category contract")
     if target_month not in movement.get("months", []):
         raise RefreshError(
             f"generated movement data does not contain target month {target_month}"
         )
+    categories = movement.get("categories")
+    if not isinstance(categories, dict) or not categories:
+        raise RefreshError("generated movement data has no category payloads")
+    if set(movement.get("categoryOrder", [])) != set(categories):
+        raise RefreshError("generated movement category order does not match categories")
+    previous = previous_month_key(target_month)
+    for category, payload in categories.items():
+        if not isinstance(payload, dict):
+            raise RefreshError(f"movement category {category} is malformed")
+        if not isinstance(payload.get("data"), dict) or not isinstance(payload.get("schemeCoverage"), dict):
+            raise RefreshError(f"movement category {category} is missing category-scoped data")
+        for scheme_name, coverage in payload["schemeCoverage"].items():
+            if coverage.get("category") != category:
+                raise RefreshError(
+                    f"movement scheme {scheme_name} is not scoped to category {category}"
+                )
+            available = coverage.get("availableMonths", [])
+            if target_month in available and previous in available:
+                if target_month not in payload.get("months", []) or target_month not in payload.get("data", {}):
+                    raise RefreshError(
+                        f"movement category {category} is missing comparable target month {target_month}"
+                    )
 
     holdings = scheme_payload(staged_site / SCHEME_JSON)
     if target_month not in holdings.get("months", []):
         raise RefreshError(
             f"generated holdings data does not contain target month {target_month}"
         )
+    holdings_categories = holdings.get("categories")
+    if not isinstance(holdings_categories, dict) or not holdings_categories:
+        raise RefreshError("generated holdings data has no category metadata")
+    if set(holdings.get("categoryOrder", [])) != set(holdings_categories):
+        raise RefreshError("generated holdings category order does not match categories")
+    schemes = holdings.get("schemes", {})
+    mapped = {
+        name
+        for payload in holdings_categories.values()
+        for name in payload.get("schemes", [])
+    }
+    if mapped != set(schemes):
+        raise RefreshError("generated holdings categories do not map every scheme exactly once")
+    for category, payload in holdings_categories.items():
+        for name in payload.get("schemes", []):
+            if (schemes.get(name) or {}).get("category") != category:
+                raise RefreshError(
+                    f"holdings scheme {name} is not scoped to category {category}"
+                )
     scheme_payload(staged_site / SCHEME_JS)
 
 
@@ -271,6 +321,20 @@ def run_monthly(args: argparse.Namespace) -> int:
         normalized_payload = json.loads(normalized.read_text(encoding="utf-8"))
         report["includedMonths"] = normalized_payload["months"]
         report["normalizedDataset"] = str(normalized)
+        category_summary: dict[str, dict[str, int]] = {}
+        for definition in normalized_payload.get("scheme_definitions", []):
+            category = definition.get("category") or "small_cap"
+            entry = category_summary.setdefault(
+                category, {"schemes": 0, "parsedSchemeMonths": 0}
+            )
+            entry["schemes"] += 1
+            for coverage in normalized_payload.get("coverage", []):
+                if (
+                    coverage.get("scheme_key") == definition.get("key")
+                    and coverage.get("parse_status") == "Parsed"
+                ):
+                    entry["parsedSchemeMonths"] += 1
+        report["categorySummary"] = category_summary
         report["workbookGenerated"] = not args.skip_workbook
         if not args.skip_workbook:
             command_stage(

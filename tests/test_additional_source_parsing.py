@@ -7,9 +7,11 @@ Run: AMC_VALIDATION_ROOT=/path/to/adapter_validation python3 -m unittest discove
 """
 
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -73,7 +75,16 @@ class OriginalAMCParsingTests(unittest.TestCase):
         for month in MONTHS:
             folder = staging / month
             folder.mkdir()
-            results = [{"fund": scheme.display_name, "status": "downloaded", "path": str(self.path_for(scheme.key, month)), "source_page": "official AMC"} for scheme in self.schemes]
+            results = []
+            for scheme in self.schemes:
+                original = self.path_for(scheme.key, month)
+                source_folder = folder / scheme.folder
+                source_folder.mkdir()
+                copied = source_folder / original.name
+                shutil.copy2(original, copied)
+                results.append({"fund": scheme.display_name, "status": "downloaded",
+                                "path": str(copied), "source_page": "official AMC",
+                                "sha256": hashlib.sha256(copied.read_bytes()).hexdigest()})
             (folder / "manifest.json").write_text(json.dumps({"results": results}))
 
     def test_all_twelve_counts_quantities_percentages_and_source_rows(self):

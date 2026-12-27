@@ -76,9 +76,19 @@ def _normalize(text: object) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
 
 
-def _matches_workbook(data: bytes, scheme_key: str, expected_sheet: str | None) -> bool:
+def _matches_workbook(
+    data: bytes,
+    scheme_key: str,
+    expected_sheet: str | None,
+    expected_titles: list[str] | tuple[str, ...] | None = None,
+) -> bool:
     """Check exact sheet and scheme title; filename wording is irrelevant."""
-    title = SCHEME_TITLES.get(scheme_key)
+    if expected_titles is None:
+        title = SCHEME_TITLES.get(scheme_key)
+        titles = [title] if title else []
+    else:
+        titles = [title for title in expected_titles if title]
+    normalized_titles = {_normalize(title) for title in titles}
     if data.startswith(OLE_MAGIC):
         try:
             import xlrd
@@ -90,8 +100,8 @@ def _matches_workbook(data: bytes, scheme_key: str, expected_sheet: str | None) 
             if expected_sheet is not None and expected_sheet not in sheets:
                 return False
             selected = [workbook.sheet_by_name(expected_sheet)] if expected_sheet else [workbook.sheet_by_index(index) for index in range(workbook.nsheets)]
-            return not title or any(
-                _normalize(title) == _normalize(sheet.cell_value(row, col))
+            return not normalized_titles or any(
+                _normalize(sheet.cell_value(row, col)) in normalized_titles
                 for sheet in selected
                 for row in range(min(sheet.nrows, 6))
                 for col in range(min(sheet.ncols, 12))
@@ -110,8 +120,8 @@ def _matches_workbook(data: bytes, scheme_key: str, expected_sheet: str | None) 
             if expected_sheet is not None and expected_sheet not in workbook.sheetnames:
                 return False
             sheets = [workbook[expected_sheet]] if expected_sheet else list(workbook.worksheets)
-            return not title or any(
-                _normalize(title) == _normalize(value)
+            return not normalized_titles or any(
+                _normalize(value) in normalized_titles
                 for sheet in sheets
                 for row in sheet.iter_rows(max_row=6, max_col=12, values_only=True)
                 for value in row
@@ -124,13 +134,18 @@ def _matches_workbook(data: bytes, scheme_key: str, expected_sheet: str | None) 
         raise ArchiveError("OOXML archive member is not readable") from exc
 
 
-def read_workbook_bytes(path: Path, scheme_key: str, expected_sheet: str | None = None) -> tuple[bytes, str]:
+def read_workbook_bytes(
+    path: Path,
+    scheme_key: str,
+    expected_sheet: str | None = None,
+    expected_titles: list[str] | tuple[str, ...] | None = None,
+) -> tuple[bytes, str]:
     """Return one verified Excel member, refusing ambiguous archives."""
     if path.stat().st_size > MAX_SOURCE_BYTES:
         raise ArchiveError("Source exceeds the safety limit")
     data = path.read_bytes()
     if data.startswith(OLE_MAGIC) or _is_ooxml(data):
-        if not _matches_workbook(data, scheme_key, expected_sheet):
+        if not _matches_workbook(data, scheme_key, expected_sheet, expected_titles):
             raise ArchiveError("Workbook does not contain the expected scheme sheet/title")
         return data, path.name
     if not zipfile.is_zipfile(BytesIO(data)):
@@ -149,7 +164,7 @@ def read_workbook_bytes(path: Path, scheme_key: str, expected_sheet: str | None 
                 member_bytes = archive.read(member)
                 if len(member_bytes) != member.file_size:
                     raise ArchiveError(f"Archive member size mismatch: {member.filename}")
-                if _matches_workbook(member_bytes, scheme_key, expected_sheet):
+                if _matches_workbook(member_bytes, scheme_key, expected_sheet, expected_titles):
                     matches.append((member_bytes, member.filename))
     except (zipfile.BadZipFile, RuntimeError, EOFError, OSError) as exc:
         raise ArchiveError("Portfolio ZIP is corrupt or unreadable") from exc

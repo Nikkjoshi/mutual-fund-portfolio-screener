@@ -4,9 +4,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Compare monthly small-cap mutual fund portfolio movements and review complete scheme holdings histories." />
-    <title>Small-cap portfolio changes</title>
-    <link rel="stylesheet" href="portfolio_movement_screener.css?v=20261222-holdings-trend" />
+    <meta name="description" content="Compare monthly mutual fund portfolio movements and review complete scheme holdings histories across Small Cap, Large Cap, Mid Cap, and Multi Cap categories." />
+    <title>Mutual fund portfolio changes</title>
+    <link rel="stylesheet" href="portfolio_movement_screener.css?v=20261227-categories" />
   </head>
   <body>
     <header class="app-header">
@@ -19,12 +19,13 @@
     </header>
 
     <main class="page-shell">
-      <nav class="category-navigation" aria-label="Fund categories">
-        <span class="category-link active" aria-current="page">Small Cap</span>
-        <span class="category-link unavailable" aria-disabled="true">Mid Cap <small>Coming soon</small></span>
-        <span class="category-link unavailable" aria-disabled="true">Large Cap <small>Coming soon</small></span>
-        <span class="category-link unavailable" aria-disabled="true">Multi Cap <small>Coming soon</small></span>
+      <nav class="category-navigation" id="category-navigation" aria-label="Fund categories">
+        <a class="category-link active" href="?category=small_cap&amp;view=movement" data-category="small_cap" aria-current="page">Small Cap</a>
+        <a class="category-link" href="?category=large_cap&amp;view=movement" data-category="large_cap">Large Cap</a>
+        <a class="category-link" href="?category=mid_cap&amp;view=movement" data-category="mid_cap">Mid Cap</a>
+        <a class="category-link" href="?category=multi_cap&amp;view=movement" data-category="multi_cap">Multi Cap</a>
       </nav>
+      <p class="data-error" id="data-error" role="alert" hidden></p>
 
       <section class="page-header" aria-labelledby="page-title">
         <div class="page-heading-copy">
@@ -58,7 +59,7 @@
         </div>
       </section>
 
-      <div class="view-switcher" role="tablist" aria-label="Small-cap data views">
+      <div class="view-switcher" role="tablist" aria-label="Small Cap data views">
         <button class="view-tab active" id="movement-tab" type="button" role="tab" aria-controls="movement-view" aria-selected="true" tabindex="0">Portfolio changes</button>
         <button class="view-tab" id="holdings-tab" type="button" role="tab" aria-controls="holdings-view" aria-selected="false" tabindex="-1">Holdings history</button>
       </div>
@@ -107,7 +108,7 @@
         <div class="active-filters" id="active-filters" aria-live="polite" hidden></div>
         <div class="result-summary">
           <p class="summary-strip" id="summary-strip" aria-label="Movement summary" aria-live="polite"></p>
-          <a class="request-scheme-button" href="mailto:?subject=Request%20another%20small-cap%20scheme&amp;body=Scheme%20name%3A%0AAMC%3A%0AWhy%20this%20scheme%20would%20be%20useful%3A">Request another scheme</a>
+          <a class="request-scheme-button" id="request-scheme" href="mailto:?subject=Request%20another%20Small%20Cap%20scheme&amp;body=Scheme%20name%3A%0AAMC%3A%0AWhy%20this%20scheme%20would%20be%20useful%3A">Request another scheme</a>
         </div>
         <div class="table-scroll movement-table-scroll" tabindex="0" aria-label="Portfolio changes table, horizontally scrollable on smaller screens">
           <table class="movement-table">
@@ -138,13 +139,13 @@
           <p><strong>Sources.</strong> Monthly AMC portfolio disclosures and official exchange EOD files. Market prices are end-of-day snapshots, not live quotes.</p>
           <p><strong>Limitations.</strong> Missing source months and unmatched market quotes remain unavailable; they are never converted to zero holdings.</p>
           <p id="market-data-note"></p>
-          <p><strong>Roadmap.</strong> Mid Cap, Large Cap and Multi Cap are planned coverage areas.</p>
+          <p><strong>Category views.</strong> Small Cap, Large Cap, Mid Cap, and Multi Cap views use only schemes registered in the selected category. Categories or schemes without available disclosure history remain visibly unavailable and are never filled from another category.</p>
           <p class="public-disclaimer">For educational and research purposes only. This is not investment advice. Verify information against official AMC and exchange disclosures before making investment decisions.</p>
         </div>
       </details>
     </main>
-    <script src="portfolio_movement_data.js?v=20261215-controls"></script>
-    <script src="daily_eod_market_data.js?v=20261215-controls"></script>
-    <script src="portfolio_movement_screener.js?v=20261222-holdings-trend"></script>
+    <script src="portfolio_movement_data.js?v=20261227-categories"></script>
+    <script src="daily_eod_market_data.js?v=20261227-categories"></script>
+    <script src="portfolio_movement_screener.js?v=20261227-categories"></script>
   </body>
 </html>
