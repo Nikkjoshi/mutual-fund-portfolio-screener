@@ -55,6 +55,11 @@ categories through the canonical history.
 
 Production: [Mutual Fund Portfolio Movement Screener](https://mutual-fund-portfolio-screener.nikhileshjoshi610.workers.dev/).
 
+Cloudflare's non-production build runs `npx wrangler preview`. The required
+empty `previews` block in `wrangler.jsonc` enables branch previews; static
+assets remain configured at the top level. Do not add production routes,
+schedules, or stateful production bindings to that block.
+
 The website is a static application. Its production release path is:
 
 1. Push this repository to GitHub using `main` as the production branch.

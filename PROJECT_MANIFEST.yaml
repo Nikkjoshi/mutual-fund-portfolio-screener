@@ -117,6 +117,8 @@ delivery:
   source_control: GitHub repository with main as the production branch
   hosting: Cloudflare Workers serves the static files under stocks-to-read-ui
   hosting_config: wrangler.jsonc
+  preview_rule: Empty previews block enables the connected wrangler preview build; assets stay top-level and production bindings/routes are not copied
+  hosting_validation: tests/test_hosting_configuration.py
   release_trigger: Every push to GitHub main starts the connected Cloudflare production deployment
   validation: .github/workflows/validate_project.yml
   roadmap: ROADMAP.md
