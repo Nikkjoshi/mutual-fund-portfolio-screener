@@ -1,17 +1,77 @@
 # Automation execution plan and status
 
-This is the single operating board for daily market-data automation, monthly
-portfolio refreshes, and later raw-file archival. Update task status and evidence
-here as work moves from local implementation to GitHub and production.
+This is the single operating board for shipped product coverage, daily market-
+data automation, monthly portfolio refreshes, and later raw-file archival.
+Read `PROJECT_MANIFEST.yaml`, then this board's snapshot and current-status
+table. Open the detailed feature plans only when changing their components.
+Update status and evidence here rather than reconstructing work from chat.
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-27
 
-**Overall status:** D01-D05 are complete and D06 is in verification. The public
-repository now enforces a pull request and the passing `test` check before
-`main` changes. The weekday EOD workflow is scheduled; review the first five
-scheduled runs before marking D06 done.
+**Overall status:** The four-category, 30-scheme website and ticker fixes are
+shipped. D01-D05 are done. Daily EOD automation is enabled but remains D06
+`VERIFY` (two successful scheduled runs observed, not the required five).
+The obsolete EOD PR #7 is closed without merging (D08 done). The first monthly
+GitHub trial failed safely on required Invesco/Union acquisition (M01 blocked).
+Supabase archival is not set up. Hosting/preview setup is complete.
 
-**Current priority:** Verify the weekday EOD schedule (D06) and prove the first monthly GitHub refresh (M01)
+**Current priority:** Resolve M01's required-source access failures and rerun the
+30-scheme cloud refresh. M02's five synthetic end-to-end tests pass locally and
+await required GitHub validation. Continue D06's scheduled-run review; D07 can
+proceed once its stale-age policy is selected.
+
+## Current baseline — do not redo
+
+- **Released:** Small Cap 13, Large Cap 5, Mid Cap 6, Multi Cap 6. Both Movement
+  and Holdings work in each category. The 17 added schemes reuse existing AMC
+  files. Source reconciliation and release evidence are owned by the
+  completed [category plan](plans/add_large_mid_multi_cap_schemes.md),
+  [PR #10](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/10),
+  and [closeout #11](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/11).
+- **Market snapshot:** EOD 2026-12-24; 604/608 movement identities have prices
+  and market caps (99.34%), and 701/701 holdings identities have ticker metadata.
+  Four reviewed null-quote exceptions remain intentional. Keep rows and source
+  quantities; show `—` for unavailable market fields. Do not invent quotes or
+  treat historical ticker metadata as a current price.
+- **Hosting:** GitHub PR/required-CI/main → Cloudflare production is working.
+  The missing empty `previews` block was fixed in #10. Preview and production
+  builds plus all eight live category/view checks passed; this is not pending
+  product setup.
+- **Validation:** 144 local tests passed with original AMC fixtures; CI runs
+  the synthetic/contract suite but skips seven original-file tests when
+  `AMC_VALIDATION_ROOT` is absent. Normal November remerge reports `no_changes`
+  across all 30 schemes. This local proof does **not** complete M01's cloud run.
+- **Scope:** Bandhan remains deliberately excluded; Large & Mid Cap is an
+  optional later category, not unfinished work in the shipped release.
+
+## Next-agent actions — remaining work only
+
+1. **M01:** Inspect [November cloud run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494).
+   Eleven required AMC downloads succeeded; Invesco returned HTTP 403 and Union
+   refused its API connection. The completeness gate blocked normalization and
+   all publication. Repair/confirm a supported public acquisition path, then
+   rerun. Do not weaken coverage, substitute zero holdings, or redo D08.
+2. **M02:** Integrate/verify the five synthetic controller tests in GitHub CI.
+   They cover all 30 schemes through 13 shared AMC XLSX/ZIP files, both website
+   outputs, incremental no-ops, source failures, checksums and statement dates.
+3. **D06:** Review three more scheduled executions to reach the first five,
+   including retained source audits, timing, safe no-ops, and a run using the
+   expanded universe. Also verify that a fresh bot-created PR actually runs the
+   required CI (including any workflow-approval step); #7 shows no `test` check.
+   Two pre-expansion scheduled successes are recorded below.
+4. **D07:** Add a visible EOD freshness/staleness indicator after agreeing the
+   age policy. The EOD date already exists inside collapsed Methodology; there
+   is no prominent freshness indicator or age-based warning.
+5. **M03:** Enable monthly discovery only after cloud/source blockers are resolved
+   and cadence/notification choices are agreed. Do not rebuild existing parser
+   and category contract tests.
+6. **S01 (P2):** Select/provision Supabase and secrets, then prove one month's
+   raw-file upload/download checksum round-trip. This is durable archival,
+   not required to keep the current static website working.
+
+Execution is now authorized by the user's request to work through the board.
+#7 was closed without merging and manual monthly/EOD verification was dispatched.
+No schedule, infrastructure, canonical data, or production asset was changed.
 
 ## Status legend
 
@@ -58,7 +118,10 @@ D01 Publish foundation [DONE] ─┐
 D02 EOD safety gates [DONE] ───┼── D04 Manual EOD workflow ── D05 Live proof [DONE] ── D06 Daily schedule [VERIFY]
 D03 Practical guardrails [DONE] ──┘                         └──────────── D07 Freshness warning
 
-D01 ── M01 First monthly run ── M02 E2E fixtures ── M03 Monthly schedule
+D08 Resolve obsolete PR #7 [DONE] ── EOD proposal queue cleared
+
+D01 ── M01 First monthly run [source-blocked] ── M03 Monthly schedule
+               └── findings ── M02 E2E fixtures ──┘
 
 M01 + Supabase credentials ── S01 Raw-file archive
 ```
@@ -72,17 +135,18 @@ M01 + Supabase credentials ── S01 Raw-file archive
 | D03 | P0 | Adopt practical automation guardrails | `DONE` | `N/A` | None | Public `main` now requires a pull request, an up-to-date passing `test` check, and resolved conversations; force pushes and deletion are blocked, including for admins. |
 | D04 | P0 | Deliver the manual EOD workflow | `DONE` | `RELEASED` | None | [PR #3](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/3) merged as `3ad95464`; local tests, GitHub validation, post-merge push validation, and workflow activation passed. |
 | D05 | P0 | Prove one live EOD refresh | `DONE` | `RELEASED` | None | [Run 51561623711](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51561623711) validated official 2026-12-23 data; [PR #4](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/4) merged it, production deployment passed, and [run 51562517682](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51562517682) proved a duplicate is a clean no-op with no PR. |
-| D06 | P0 | Enable the weekday EOD schedule | `VERIFY` | `RELEASED` | None | Weekday schedule at 9:45 PM IST (16:15 UTC), Monday-Friday, with manual dispatch retained, default scheduled lookback handling, and a guard that keeps at most one open `automation/eod-*` pull request. Review the first five scheduled runs, including a holiday or duplicate no-op, before marking done. |
-| D07 | P1 | Show market-data freshness clearly | `BLOCKED` | `NOT STARTED` | D05 | Add a prominent EOD date and stale-data warning without representing missing prices as zero. |
-| M01 | P1 | Prove the first monthly GitHub refresh | `READY` | `NOT STARTED` | None | Select a known published month and confirm a review PR or actionable audit failure after the P0 daily EOD path reaches its next safe pause. |
-| M02 | P1 | Add representative monthly end-to-end fixtures | `BLOCKED` | `NOT STARTED` | M01 | Use findings from the first cloud run to cover the most important AMC formats and failure modes. |
-| M03 | P1 | Enable monthly discovery checks | `BLOCKED` | `NOT STARTED` | M01, M02, schedule decision | Calculate the target month automatically and open at most one PR after completeness passes. |
+| D06 | P0 | Verify the enabled weekday EOD schedule | `VERIFY` | `RELEASED` | Three more scheduled executions and timing/CI review | Configured 9:45 PM IST, Monday-Friday. Two successful scheduled runs: [51668283390](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51668283390) produced #7; [51849312648](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51849312648) reported actual snapshot `NO_CHANGES`. D08 is cleared. Manual expanded-universe [52144470376](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144470376) passed: actual 2026-12-24 snapshot `NO_CHANGES`, no PR. It does not count as a scheduled execution. |
+| D07 | P1 | Complete prominent market freshness/stale warning | `READY` | `NOT STARTED` | None; age policy needs agreement | D05 is done, so the former dependency block is stale. A date already exists under collapsed Methodology; add the prominent indicator and age-based warning, preserving `—` and rows. |
+| D08 | P0 | Resolve obsolete EOD PR #7 | `DONE` | `N/A` | None | [#7](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/7) closed as superseded on 2026-12-27; `mergedAt: null`, branch/history retained, open EOD queue empty. Future changed-candidate/required-CI proof stays under D06; do not fabricate a snapshot to test it. |
+| M01 | P1 | Prove the first monthly GitHub refresh | `BLOCKED` | `VERIFYING` | Invesco HTTP 403; Union connection refused | [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494), November 2026: 11 required AMC downloads, report/raw artifact retained, completeness gate rejected Invesco/Union missing sources; `outputs: []`, no PR or production change. Actionable failure feedback is obtained; complete 30-scheme cloud path is not yet proved. |
+| M02 | P1 | Complete representative monthly end-to-end CI fixtures | `IN PROGRESS` | `VERIFYING` | Required GitHub CI | Five new isolated full-controller tests pass locally without private raw files. All 30 schemes, 13 shared sources, XLSX/ZIP/BOI Index, pre-launch blanks, zero/new/unchanged holdings, ISIN review, incremental no-op, missing-source failure and invalid hash/month gates are covered. Seven original-file tests remain separate optional reconciliation checks. |
+| M03 | P1 | Enable monthly discovery checks | `BLOCKED` | `NOT STARTED` | M01, M02, required-source fixes, schedule decision | No monthly cron exists. Add previous-month targeting and at-most-one monthly PR after complete 30-scheme validation. Incomplete attempts must preserve production and leave an actionable report. |
 | S01 | P2 | Archive original AMC files in Supabase | `BLOCKED` | `NOT STARTED` | M01, Supabase project and credentials | Upload and retrieve one complete month with matching SHA-256 hashes before expanding usage. |
 
 ## Integrated foundation
 
-These capabilities are integrated into `main`. D04 will use them to prove the
-manual EOD workflow feedback loop.
+These capabilities are integrated into `main`. The manual EOD feedback loop is
+already proved; only D06's scheduled-operation acceptance remains open there.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
@@ -92,9 +156,11 @@ manual EOD workflow feedback loop.
 | Cloud-safe monthly mode | `DONE` | `--skip-workbook` removes the desktop Excel dependency. |
 | Incremental holdings history | `DONE` | A new month can replace or extend versioned normalized history. |
 | Manual monthly workflow | `DONE` | The active `Refresh monthly portfolios` workflow is available on GitHub `main`; its first live run remains M01. |
-| Project test suite | `DONE` | The combined local D01+D02 tree passed all 42 declared tests in a dependency-complete temporary environment on 2026-12-24. |
+| Project test suite | `DONE` | 144 tests passed locally with original AMC fixtures for #10/#11; required GitHub validation passed. Seven original-file tests skip without the untracked AMC fixture root; M02 tracks the remaining CI-safe E2E gap. |
 | Live-source EOD probe | `DONE` | Isolated refresh selected 2026-12-22 and priced 288/289 securities without changing repository data. |
 | Live EOD refresh proof | `DONE` | [Run 51561623711](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51561623711) validated official 2026-12-23 data; [PR #4](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/4) merged it, production deployment passed, and [run 51562517682](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51562517682) proved a duplicate is a clean no-op with no PR. |
+| Four-category product and holdings ticker coverage | `DONE` | #10/#11 released 30 schemes; 701 ticker identities; all eight production category/view combinations and seven live asset hashes verified. See the completed category plan for source reconciliation and accepted quote exceptions. |
+| Cloudflare preview setup | `DONE` | Empty `previews` block added; actual connected preview and production builds passed. Do not reopen the old missing-block failure. |
 
 ## Task details and acceptance
 
@@ -123,7 +189,9 @@ manual EOD workflow feedback loop.
   last correct prices users can see.
 - **Feedback:** Establishes whether the generator is safe for unattended use.
 - **Acceptance:**
-  - Treat an unchanged `asOf` date as `no_changes` without rewriting tracked files.
+  - Treat the same `asOf` with unchanged movement/ticker identities and coverage
+    as `no_changes` without rewriting tracked files. A same-date expanded
+    universe must pass publication gates, not be skipped as a duplicate.
   - Reject older dates.
   - Require at least 99% price and market-cap coverage.
   - Reject unexpected coverage regression or growth in unmatched ISINs.
@@ -164,7 +232,8 @@ manual EOD workflow feedback loop.
   - Build into a staging directory and run EOD tests and safety gates.
   - Update only `daily_eod_market_data.js` and `market-data/manifest.json`.
   - Upload raw exchange files and audit evidence as a 30-day artifact.
-  - Open one PR only when a newer valid trading day exists.
+  - Open one PR when a newer valid trading day or a validated same-date
+    universe expansion changes the accepted snapshot.
   - Exit cleanly for duplicates, holidays, and unchanged data.
   - Use concurrency protection to avoid overlapping refreshes.
 - **Blocked by:** None; D01-D03 are complete.
@@ -186,6 +255,32 @@ manual EOD workflow feedback loop.
 
 ### D06 — Enable the weekday EOD schedule
 
+- **Current state:** Enabled, verification incomplete. Only two successful
+  scheduled runs are present as of this review. Both used the older scheme
+  universe. Run 51668283390 proposed 2026-12-24 data (288/289 priced); run
+  51849312648 was a no-change snapshot and skipped new proposals because #7
+  was open. #7 is now closed without merging. A separate manual expanded-universe
+  check does not count as a scheduled execution.
+- **Expanded cloud no-op:** Manual [run 52144470376](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144470376)
+  on current `main` passed its 26 focused tests and actual 2026-12-24 snapshot
+  build, reported `NO_CHANGES`, and created no PR after the queue was cleared.
+  This exercises the current movement/holdings inputs and publication gates.
+  The duplicate path returns before preserving new raw downloads: its small
+  audit artifact contains the existing accepted manifest and run log, not new
+  source files/hashes. Do not claim a fresh retained-source audit from this run.
+- **Timing check:** The configured cron is `15 16 * * 1-5`, but these two run
+  records are created around 21:15/21:17 UTC. Review why observed execution
+  differs from the configured time before calling the schedule fully verified;
+  do not silently alter the agreed cron or assume on-time execution from green
+  results alone.
+- **PR validation check:** #7 reports only a failed Cloudflare check, not the
+  required GitHub `test` check. Both automation workflows create PRs using
+  `GITHUB_TOKEN`. Current [GitHub trigger documentation](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+  says bot-created PR workflows can require a write-access user's approval.
+  Inspect the next PR's workflow-approval state and prove required CI runs;
+  do not weaken branch protection or assume a new token is needed without
+  inspecting the actual state.
+
 - **Outcome:** Market data refreshes automatically after completed trading days.
 - **Why it matters:** It keeps prices current without someone having to remember
   the update every weekday.
@@ -197,10 +292,17 @@ manual EOD workflow feedback loop.
   - Preserve the last good snapshot on every failure.
   - Make holiday and duplicate-date runs successful no-ops.
   - Review the first five scheduled runs before marking the task done.
-- **Blocked by:** None; the weekday schedule is enabled on `main` at 9:45 PM
-  IST (16:15 UTC). Review the first five scheduled runs before marking done.
+  - Confirm the next genuinely changed expanded-universe candidate can open one
+    passing proposal, including any required workflow approval; no-ops create none.
+- **Blocked by:** No queue/execution dependency after D08. Review the first five
+  scheduled runs, source audits, timing, and the expanded universe before done.
 
 ### D07 — Show market-data freshness clearly
+
+- **Existing baseline:** `initializeControls()` already formats the EOD date
+  and Methodology note. The note sits inside a collapsed disclosure; there is
+  no age comparison or stale-warning behavior. Complete the missing product UI,
+  rather than rebuilding the existing market-data join.
 
 - **Outcome:** Website users can immediately tell whether market prices are current
   or stale.
@@ -213,9 +315,39 @@ manual EOD workflow feedback loop.
   - Display a stale-data warning after an agreed age.
   - Keep missing quotes unavailable rather than zero.
   - Verify desktop and mobile presentation.
-- **Blocked by:** D05.
+- **Blocked by:** None; D05 is complete. Agree the stale-age policy and how
+  weekends/market holidays should affect it before final acceptance.
+
+### D08 — Resolve the obsolete EOD review proposal
+
+- **Outcome:** The EOD queue no longer contains a superseded snapshot that can
+  replace expanded coverage or prevent fresh proposals.
+- **Evidence:** Closed PR #7 was based on the pre-expansion branch, had EOD
+  2026-12-24, requests 289 identities, prices 288, and contains no `symbols`
+  map. The same-date released snapshot requests 608, prices 604, and maps
+  701 ticker identities. The workflow skips PR creation while any EOD PR is open.
+- **Acceptance / completed:** User authorized board execution; #7 was closed as
+  superseded at 2026-12-27T17:12:49Z, without merging or deleting its branch.
+  Its audit/history remains available and the open EOD queue is empty. The
+  next changed-candidate/required-CI acceptance belongs to D06's ongoing live
+  operation, not an artificial data change to finish cleanup. No gates relaxed.
+- **Blocked by:** None; done.
 
 ### M01 — Prove the first monthly GitHub refresh
+
+- **Cloud evidence:** [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494)
+  manually targeted November 2026. Eleven required AMC downloads succeeded.
+  Invesco's `CompleteMonthlyHoldings` API returned HTTP 403; Union's documents
+  API refused the connection. Normalization rejected both missing required
+  sources, report status `failed`, `outputs: []`; no data PR or publication.
+  The `monthly-refresh-2026-11-52143205494` artifact contains the report, manifest
+  and successful original downloads (30-day retention). Bandhan's expected
+  public-link failure remains excluded, not a new supported-source blocker.
+- **Follow-up:** Both official public pages also rejected a normal browser
+  request during diagnosis. Confirm the supported public discovery/download
+  path or coordinate source access, then rerun in GitHub. Do not bypass site
+  protections or treat a local cached file as proof of reliable cloud access.
+  The existing local 30-scheme no-op remains a comparison baseline only.
 
 - **Outcome:** A complete published portfolio month is processed on GitHub and
   proposed through a review PR.
@@ -228,9 +360,19 @@ manual EOD workflow feedback loop.
   - Upload the refresh report and original downloads as audit evidence.
   - Produce either a correct PR or a specific actionable adapter failure.
   - Never convert missing fund data into a zero holding.
-- **Blocked by:** D01.
+  - Validate the current 30-scheme / four-category base, not the old six- or
+    thirteen-scheme set. Acquisition remains one shared AMC file per month.
+  - If a bot-created PR is produced, confirm any required workflow approval
+    and passing `test` check; creation alone is not proof of merge readiness.
+- **Blocked by:** Required Invesco/Union acquisition. The actionable-failure
+  feedback criterion is satisfied, but complete-path cloud proof remains open.
 
 ### M02 — Add representative monthly end-to-end fixtures
+
+- **Existing baseline:** Reuse the shipped parser/archive tests, synthetic
+  ITI offline category slice, category contracts, generator tests, and merge
+  tests. Seven original-AMC-file tests pass locally but skip on CI unless the
+  fixture root is supplied. The remaining task is not an absence of all tests.
 
 - **Outcome:** Validation exercises representative AMC workbook structures through
   normalization and website-data generation.
@@ -241,7 +383,16 @@ manual EOD workflow feedback loop.
   - Test manifest, normalization, movement data, and scheme-history output.
   - Cover pre-launch blanks, missing months, zero holdings, and ISIN changes.
   - Run the fixtures in GitHub validation.
-- **Blocked by:** M01.
+  - Cover the whole monthly controller with representative multi-AMC formats
+    and all category contracts; do not call local untracked-file checks CI
+    coverage. Preserve raw-download exclusion from Git.
+- **Implementation:** `tests/test_monthly_refresh_end_to_end.py` generates all
+  fixtures temporarily and runs the real normalizer/generators as subprocesses.
+  Only acquisition, optional desktop Excel export, and recursive suite execution
+  are skipped. The controller's staged validation and isolated `--publish` path
+  both run; actual website files and raw-input hashes are checked unchanged.
+- **Blocked by:** Required GitHub validation, not live AMC access. M01's findings
+  now supply reproducible Invesco/Union source-error regression coverage.
 
 ### M03 — Enable monthly discovery checks
 
@@ -256,7 +407,9 @@ manual EOD workflow feedback loop.
   - Leave production unchanged for incomplete or failed checks.
   - Open at most one PR for a completed month.
   - Identify the affected scheme and evidence on failure.
-- **Blocked by:** M01, M02, and the monthly schedule decision.
+- **Blocked by:** M01, M02, unresolved required-source findings from M01, and
+  the monthly schedule decision. A useful failure report from M01 alone does
+  not establish the complete-path proof needed to enable recurring checks.
 
 ### S01 — Archive original AMC files in Supabase
 
@@ -275,8 +428,11 @@ manual EOD workflow feedback loop.
 
 ## Human decisions
 
-- Confirm the preferred daily run time; current recommendation is 9:30 PM IST.
-- Choose the published month for the first monthly GitHub run.
+- Daily time is already configured: 9:45 PM IST, Monday-Friday. Do not ask for
+  this choice again unless a change is requested; verify observed timing in D06.
+- D08 closure and November M01 trial are complete actions under the user's
+  board-execution authorization; do not ask for or repeat them.
+- Agree the stale-data age policy for D07, including weekend/holiday handling.
 - Choose the later monthly check time and notification preference.
 - Review and merge generated pull requests until the automation is trusted.
 - Create or select a Supabase project only after M01 succeeds.
@@ -303,3 +459,12 @@ artifact, or production verification that supports the change.
 | 2026-12-24 | D05 | `BLOCKED` | `READY` | D04 is shipped; the first live EOD refresh is the next feedback loop. |
 | 2026-12-24 | D05 | `READY` | `DONE` | PR #4 merged after run 51561623711 validated official 2026-12-23 data; production deployment passed and run 51562517682 confirmed a duplicate no-op. |
 | 2026-12-24 | D06 | `BLOCKED` | `VERIFY` | Weekday schedule at 9:45 PM IST (16:15 UTC) enabled through PR #6; review the first five scheduled runs. |
+| 2026-12-27 | Product baseline | — | `DONE` | Small Cap expansion #8/#9 and four-category/ticker release #10/#11 are shipped; 30 schemes, 701 ticker identities, 144 local tests, production/live checks passed. |
+| 2026-12-27 | D06 | `VERIFY` | `VERIFY` | Two scheduled successes observed; three more runs, source audits, timing discrepancy review, and expanded-universe execution proof remain. |
+| 2026-12-27 | D07 | `BLOCKED` | `READY` | D05 is done. Existing EOD date is under Methodology; prominent freshness/stale UI remains. |
+| 2026-12-27 | D08 | — | `BLOCKED` | #7 remains open with legacy 289-identity same-date data vs current 608; new EOD proposals are suppressed. Closure requires authorization; do not merge. |
+| 2026-12-27 | M01-M03 / S01 | — | Reviewed | Zero monthly cloud runs; monthly scheduling and durable Supabase archival are not implemented. Existing fixture tests are acknowledged; remaining CI E2E work is scoped under M02. No automation or infrastructure changed. |
+| 2026-12-27 | D08 | `BLOCKED` | `DONE` | User authorized execution; #7 closed without merging at 17:12:49Z; branch/history retained and queue empty. |
+| 2026-12-27 | M01 | `READY` | `BLOCKED` | Run 52143205494 obtained actionable Invesco/Union acquisition failures; 11 required AMCs downloaded, artifacts retained, completeness gate blocked publication. |
+| 2026-12-27 | M02 | `BLOCKED` | `IN PROGRESS` | Five synthetic 30-scheme full-controller tests pass locally; required GitHub validation remains. No financial data or production asset edits. |
+| 2026-12-27 | D06 | `VERIFY` | `VERIFY` | Manual run 52144470376 passed on the expanded inputs, actual snapshot `NO_CHANGES`, no PR; scheduled count remains 2/5. Duplicate path does not retain new raw files. |
