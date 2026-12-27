@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const context = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../stocks-to-read-ui/market_data_freshness.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../stocks-to-read-ui/evaluate_market_freshness.js'), 'utf8'), context);
 function evaluate(asOf, now) {
   context.asOf = asOf;
   context.instant = now;

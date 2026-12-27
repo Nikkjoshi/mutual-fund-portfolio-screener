@@ -74,7 +74,7 @@ pipeline:
     input: Portfolio movement, scheme holdings, and daily EOD market datasets under stocks-to-read-ui/
     output: Searchable and filterable browser interface
     behavior: stocks-to-read-ui/portfolio_movement_screener.js
-    freshness_policy: stocks-to-read-ui/market_data_freshness.js
+    freshness_policy: stocks-to-read-ui/evaluate_market_freshness.js
     freshness_validation: tests/test_market_data_freshness.cjs
     freshness_rule: Warn when EOD is more than 3 India-calendar days old; weekends and holidays count; never change holdings or missing quotes
     design: stocks-to-read-ui/portfolio_movement_screener.css

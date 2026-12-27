@@ -302,7 +302,7 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   days old**, measured using the current date in `Asia/Kolkata`. Weekends and
   market holidays count. Three days is not stale; four days is. Do not infer
   exchange-session freshness or call these live quotes.
-- **Implementation/evidence:** `market_data_freshness.js` validates ISO dates
+- **Implementation/evidence:** `evaluate_market_freshness.js` validates ISO dates
   and calculates the age; the prominent panel sits above both views. The date
   remains visible, including a flagged future date; missing/invalid dates warn
   without crashing the tables. A one-minute/visibility recheck handles midnight.
