@@ -27,7 +27,7 @@
 - [ ] Consider Large & Mid Cap as a separately approved extension; it is not part of the four-category release.
 
 - [x] Enable weekday EOD refreshes at 9:45 PM IST; operational verification remains D06, not a second implementation task.
-- [ ] Remove the daily human EOD merge (D09): validated EOD-only auto-merge, daily 7:30 AM IST catch-up, scoped credential and live cloud publication proof. Implementation is in progress; activation is pending.
+- [ ] Remove the daily human EOD merge (D09): validated EOD-only auto-merge, daily 7:30 AM IST catch-up, scoped credential and live cloud publication proof. Implementation integrated through #15 on 2026-12-28; scoped secret, repository auto-merge and live publication proof remain.
 - [ ] Schedule monthly portfolio discovery and publication checks after M01/M02 and cadence/notification decisions (M03).
 - [ ] Set up durable raw-file archival in Supabase after the monthly cloud proof and project/credential choice (S01).
 - Split AMC connectors, scheme configuration, normalized holdings, and presentation outputs.
