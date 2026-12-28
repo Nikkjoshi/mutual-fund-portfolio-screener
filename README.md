@@ -27,6 +27,20 @@ It warns when that date is more than three calendar days old in India; weekends
 and market holidays count. These are not live quotes. The warning never changes
 holdings, filters out stocks, or replaces unavailable prices with zero.
 
+## Backend model
+
+The backend runs as batch Python jobs: original AMC files → normalized holdings
+JSON → movement/history datasets → the static website. Official NSE/BSE EOD
+files are a separate daily branch joined by ISIN. There is no request-time
+application API or database dependency for the current screener.
+
+GitHub Actions runs validation and refresh jobs; reviewed merges to `main`
+trigger Cloudflare publication. Refresh jobs propose data PRs rather than
+auto-merging or publishing directly. Normalized history and website datasets
+are versioned in Git; raw sources stay local or in 30-day run artifacts until
+durable archival is implemented. The current workflow triggers, evidence and
+remaining backend work are owned by [the operating board](P0_AUTOMATION_KANBAN.md#backend-and-automation-snapshot).
+
 ## Supported categories
 
 The website has Small Cap (13 schemes), Large Cap (5), Mid Cap (6), and Multi
