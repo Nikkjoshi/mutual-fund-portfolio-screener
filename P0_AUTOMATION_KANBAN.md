@@ -15,15 +15,17 @@ The obsolete EOD PR #7 is closed without merging (D08 done). The first monthly
 GitHub trial failed safely on required Invesco/Union acquisition (M01 blocked).
 Supabase archival is not set up. Hosting/preview setup is complete. D09's
 implementation is integrated through #15; integrated CI and Cloudflare production
-build passed. The user has not yet created the scoped secret, repository
-auto-merge is off, and unattended changed-snapshot publication remains unproved.
+build passed. The scoped credential and repository merge preflight passed in
+manual run 52271545959; repository auto-merge is enabled. The actual snapshot
+was a safe 2026-12-24 no-op. Unattended changed-snapshot publication remains
+unproved.
 
-**Current priority:** D09 — finish one-time activation of the integrated EOD
-publication path: add `EOD_AUTOMATION_TOKEN`, enable repository auto-merge, then
-verify a genuine changed snapshot through protected merge and Cloudflare.
-The 9:45 PM weekday and daily 7:30 AM catch-up schedules are now on `main`;
-preflight prevents publication before setup. M01's source failures stay separate.
-D07 is released; D06's old two-of-five evidence does not prove D09 operation.
+**Current priority:** D09 — verify the first genuine changed EOD snapshot
+through protected automatic merge and Cloudflare. One-time credential/settings
+preflight now passes; the manual cloud run correctly made no data changes.
+Keep the configured 9:45 PM weekday and daily 7:30 AM catch-up schedules. M01's
+source failures stay separate. D06's old two-of-five scheduled evidence does
+not prove D09's new auto-merge path; the manual no-op adds no scheduled credit.
 
 ## Backend and automation snapshot
 
@@ -36,10 +38,10 @@ to serve the current 30-scheme product.
 | Component | Implemented / trigger | Remaining boundary |
 | --- | --- | --- |
 | Monthly holdings pipeline | AMC acquisition → normalized JSON → movement and holdings outputs; completeness/history/hash gates and synthetic E2E tests implemented. | M01: reliable complete GitHub acquisition is blocked by Invesco/Union. |
-| Daily prices | Official NSE/BSE EOD → ISIN joins → validated price/ticker snapshot. Integrated workflow: manual from main, weekdays 9:45 PM IST and daily 7:30 AM catch-up. | D09: secret/setup and a fresh unattended changed-snapshot cycle remain. D06 historical schedule evidence remains 2/5. |
+| Daily prices | Official NSE/BSE EOD → ISIN joins → validated price/ticker snapshot. Integrated workflow: manual from main, weekdays 9:45 PM IST and daily 7:30 AM catch-up. | D09: setup/preflight verified; a fresh unattended changed-snapshot cycle remains. D06 historical schedule evidence remains 2/5. |
 | Monthly cloud execution | `refresh_monthly_portfolios.yml`: manual dispatch with a selected month; retained audit artifact and review-PR path. | Not scheduled. M03 needs complete M01 proof, cadence/notification choice, previous-month targeting and one-open-monthly-PR protection. |
 | Validation | `validate_project.yml`: every push and PR; 149 Python tests (seven optional original-file checks skip in CI), eight freshness JS tests, syntax and normalized-history checks. | Required `test` must pass before merge; live AMC availability is not proved by synthetic tests. |
-| Publication | Protected PR merge → `main` → automatic Cloudflare production build. D09 EOD-only auto-merge implementation is integrated in #15. | EOD_AUTOMATION_TOKEN is not yet saved and repository auto-merge is off; unattended publication is not established. Monthly/code review remains unchanged. |
+| Publication | Protected PR merge → `main` → automatic Cloudflare production build. D09 EOD-only auto-merge implementation is integrated in #15. | Credential/merge preflight passes and repository auto-merge is on; actual automatic data merge/deployment remains unproved. Monthly/code review remains unchanged. |
 | Raw-file storage | Immutable local AMC files and 30-day GitHub run artifacts; raw files are excluded from Git. | S01: durable Supabase archive and checksum recovery proof not implemented. |
 
 All three workflows live under `.github/workflows/` and are active in
@@ -76,11 +78,13 @@ All three workflows live under `.github/workflows/` and are active in
 
 ## Next-agent actions — remaining work only
 
-1. **D09 (current priority):** [PR #15](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/15)
-   is merged as `b5d7afd`; integrated validation and Cloudflare production build
-   passed. The user confirmed the scoped token is not yet saved; auto-merge is
-   off. Configure both using README's activation guide, then dispatch from main
-   and prove a real updated EOD date. Do not call integration a live price update.
+1. **D09 (current priority):** [Manual run 52271545959](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52271545959)
+   passed credential/merge preflight and 58 focused checks on current main.
+   Actual EOD 2026-12-24 was `NO_CHANGES`; no PR/merge was expected. Auto-merge
+   is enabled. When newer complete official files are available, verify the
+   scheduled path through data PR, required CI, automatic merge, deployment and
+   served date. Do not fabricate data to exercise the merge or count this manual
+   no-op toward D06's scheduled-run total.
 2. **M01:** Inspect [November cloud run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494).
    Eleven required AMC downloads succeeded; Invesco returned HTTP 403 and Union
    refused its API connection. The completeness gate blocked normalization and
@@ -169,7 +173,7 @@ M01 + Supabase credentials ── S01 Raw-file archive
 | D06 | P0 | Verify the enabled weekday EOD schedule | `VERIFY` | `RELEASED` | Three more scheduled executions and timing/CI review | Configured 9:45 PM IST, Monday-Friday. Two successful scheduled runs: [51668283390](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51668283390) produced #7; [51849312648](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51849312648) reported actual snapshot `NO_CHANGES`. D08 is cleared. Manual expanded-universe [52144470376](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144470376) passed: actual 2026-12-24 snapshot `NO_CHANGES`, no PR. It does not count as a scheduled execution. |
 | D07 | P1 | Complete prominent market freshness/stale warning | `DONE` | `RELEASED` | None | [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13) merged as `6ac058a` after explicit approval. Integrated [validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52224603461) and production build `0063c3fe-c20a-40d6-ae01-78a718e8eb8e` passed. Live 8-view/390/320 px/midnight/invalid-date/missing-quote checks passed, zero browser errors; all eight asset hashes matched. Financial datasets unchanged. |
 | D08 | P0 | Resolve obsolete EOD PR #7 | `DONE` | `N/A` | None | [#7](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/7) closed as superseded on 2026-12-27; `mergedAt: null`, branch/history retained, open EOD queue empty. Future changed-candidate/required-CI proof stays under D06; do not fabricate a snapshot to test it. |
-| D09 | P0 | Publish validated EOD prices without a daily manual merge | `VERIFY` | `INTEGRATED CHECK` | EOD_AUTOMATION_TOKEN not yet saved (user confirmed); repository auto-merge off; live changed-snapshot proof | User approved integration; #15 merged as b5d7afd on 2026-12-28. Integrated validation 52231322037 and Cloudflare production build dbe18471-5941-4b3b-84db-dddd48123791 passed. No financial datasets changed. Direct site checks from this environment returned HTTP 403. |
+| D09 | P0 | Publish validated EOD prices without a daily manual merge | `VERIFY` | `INTEGRATED CHECK` | Genuine changed-snapshot automatic merge/deployment and served-date proof | [Run 52271545959](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52271545959) passed scoped credential/merge preflight and 58 focused tests. Repository auto-merge is on. Actual EOD 2026-12-24 NO_CHANGES; no PR, merge or data changes. Manual no-op does not prove write/merge/deployment or scheduled operation. |
 | M01 | P1 | Prove the first monthly GitHub refresh | `BLOCKED` | `VERIFYING` | Invesco HTTP 403; Union connection refused | [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494), November 2026: 11 required AMC downloads, report/raw artifact retained, completeness gate rejected Invesco/Union missing sources; `outputs: []`, no PR or production change. Actionable failure feedback is obtained; complete 30-scheme cloud path is not yet proved. |
 | M02 | P1 | Complete representative monthly end-to-end CI fixtures | `DONE` | `RELEASED` | None | [#12](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/12) merged as `9c3846c`; branch/PR CI and [integrated validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144972004) passed. Five full-controller fixtures cover all 30 schemes, 13 shared sources, XLSX/ZIP/BOI Index, pre-launch/zero/ISIN history, incremental no-op and source/hash/month failures. 149 Python tests: OK, seven optional raw-file checks skipped. |
 | M03 | P1 | Enable monthly discovery checks | `BLOCKED` | `NOT STARTED` | M01, required-source fixes, schedule decision; M02 done | No monthly cron exists. Add previous-month targeting and at-most-one monthly PR after complete 30-scheme validation. Incomplete attempts must preserve production and leave an actionable report. |
@@ -408,9 +412,10 @@ already proved; only D06's scheduled-operation acceptance remains open there.
     D06 observations remain separate from proof of this new path.
 - **Integration:** User approved integration on 2026-12-28. [PR #15](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/15)
   merged as `b5d7afd897f55569f5b092548e3d5f237fca7d1b`; the new schedules and
-  preflight are on `main`. The user confirmed the token is not yet saved;
-  GitHub reports repository auto-merge off. Never paste credentials into chat or
-  repository files. Configuration and actual unattended publication remain open.
+  preflight are on `main`. Subsequent manual run 52271545959 passed scoped
+  credential and merge preflight; GitHub confirms repository auto-merge enabled.
+  Never paste credentials into chat or repository files. Actual unattended
+  changed-snapshot publication remains open.
 - **Implementation:** `publish_eod_pull_request.py` reuses generator gates,
   validates exact EOD-only files, manifest/quote dates and current identity
   hashes, and pins auto-merge to the verified PR head. It closes only managed
@@ -430,6 +435,17 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   passed. Public URL checks from this environment returned HTTP 403, so served
   asset/date verification is not claimed. No financial datasets changed. Actual changed-snapshot cloud proof remains;
   this is not an operational closeout.
+
+- **First configured cloud run:** [52271545959](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52271545959)
+  was manually started at 3:31 PM IST on 2026-12-28, from main `66c3756`.
+  Credential checkout/authentication, protected-main merge prerequisites and all
+  58 focused tests passed. The actual generator selected EOD 2026-12-24 and
+  reported `NO_CHANGES`; the publisher confirmed no PR or merge requested.
+  The 2026-12-08 no-op in the test log is a synthetic fixture, not live data.
+  Artifact `daily-eod-refresh-52271545959` is retained for 30 days; the duplicate
+  path returns before preserving fresh raw files, so it is not a new raw-source
+  audit. This verifies setup/read/no-op behavior, not token write scope,
+  automatic merging, a new deployment or any scheduled-run acceptance.
 
 ### M01 — Prove the first monthly GitHub refresh
 
@@ -582,3 +598,4 @@ artifact, or production verification that supports the change.
 | 2026-12-28 | D09 | `IN PROGRESS` | `IN PROGRESS` | Local implementation verified: 58 focused checks, 175 Python tests OK (7 optional skips), 8 JS tests. Review-branch CI and credential/settings/production activation remain. |
 | 2026-12-28 | D09 | `IN PROGRESS` | `VERIFY` | #15 implementation commit 31f94b2 passed push/PR GitHub validation and Cloudflare preview; ready for credential/settings and integration decision. No production activation or data changes. |
 | 2026-12-28 | D09 | `VERIFY` | `VERIFY` | User approved integration; #15 merged as b5d7afd. Integrated CI and Cloudflare production build passed. Token not yet saved (user confirmed), auto-merge off; live-site checks returned HTTP 403 from this environment. Unattended publication remains unproved. |
+| 2026-12-28 | D09 | `VERIFY` | `VERIFY` | Manual run 52271545959 passed credential/merge preflight and 58 tests; auto-merge enabled. Actual 2026-12-24 NO_CHANGES, no PR/merge. Setup verified; first genuine automatic data publication and scheduled evidence remain. |
