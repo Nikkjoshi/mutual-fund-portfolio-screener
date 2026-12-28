@@ -82,6 +82,9 @@ pipeline:
     freshness_policy: stocks-to-read-ui/evaluate_market_freshness.js
     freshness_validation: tests/test_market_data_freshness.cjs
     freshness_rule: Warn when EOD is more than 3 India-calendar days old; weekends and holidays count; never change holdings or missing quotes
+    research_links: stocks-to-read-ui/evaluate_research_link.js
+    research_links_validation: tests/test_research_links.cjs
+    research_links_rule: Link only current NSE-listed ISIN ticker metadata to Screener.in in a new tab; excluded identities stay plain text
     design: stocks-to-read-ui/portfolio_movement_screener.css
 
 tracking:

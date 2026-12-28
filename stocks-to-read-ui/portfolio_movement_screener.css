@@ -313,6 +313,11 @@ tbody tr:hover { background: #fafbfa; }
 .scheme-column { width: 24%; }
 .numeric-column, .change-cell, .market-value-cell, .holding-quantity { text-align: right; }
 .stock-name { margin-bottom: 2px; color: var(--ink); font-weight: 720; line-height: 1.25; }
+.company-link { display: inline-block; margin: -4px 0; padding: 4px 0; color: inherit; cursor: pointer; text-decoration: none; }
+.company-link:hover { color: var(--accent); }
+.company-link:focus-visible { border-radius: 2px; outline: 3px solid rgba(36, 92, 136, .28); outline-offset: 2px; }
+.company-link-arrow { display: inline-block; margin-left: 3px; color: var(--subtle); font-size: .72em; line-height: 1; transform: translateY(-1px); }
+.company-link:hover .company-link-arrow, .company-link:focus-visible .company-link-arrow { color: var(--accent); }
 .stock-meta { display: flex; flex-wrap: wrap; gap: 3px 7px; color: var(--subtle); font-size: .72rem; line-height: 1.3; }
 .ticker { font-weight: 700; }
 .trend-cell { padding-top: 5px; padding-bottom: 5px; }

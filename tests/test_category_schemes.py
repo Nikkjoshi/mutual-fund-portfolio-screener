@@ -607,6 +607,7 @@ class OfflineStageTests(unittest.TestCase):
             self.assertTrue((output / "category_contract_fixture.json").is_file())
             for name in (
                 "index.html",
+                "evaluate_research_link.js",
                 "portfolio_movement_screener.js",
                 "portfolio_movement_screener.css",
                 "portfolio_movement_data.js",

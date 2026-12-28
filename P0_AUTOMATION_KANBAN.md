@@ -6,7 +6,7 @@ Read `PROJECT_MANIFEST.yaml`, then this board's snapshot and current-status
 table. Open the detailed feature plans only when changing their components.
 Update status and evidence here rather than reconstructing work from chat.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 **Overall status:** The four-category, 30-scheme website and ticker fixes are
 shipped. D01-D05, D07, D08 and M02 are done. Daily EOD automation remains D06
@@ -102,6 +102,11 @@ All three workflows live under `.github/workflows/` and are active in
    raw-file upload/download checksum round-trip. This is durable archival,
    not required to keep the current static website working.
 
+6. **U01 → U02:** Screener.in company-name links are implemented on local
+   branch `codex/screener-company-links` for both Movement and Scheme Holdings.
+   Focused Node tests, the full Python suite and browser checks passed; the
+   tasks await an integration decision.
+
 Execution is now authorized by the user's request to work through the board.
 #7 was closed without merging and manual monthly/EOD verification was dispatched.
 The user explicitly approved merging the remaining release on 2026-12-28.
@@ -159,6 +164,8 @@ D01 ── M01 First monthly run [source-blocked] ── M03 Monthly schedule
                └── findings ── M02 E2E fixtures [DONE] ──┘
 
 M01 + Supabase credentials ── S01 Raw-file archive
+
+U01 Movement company links [READY TO INTEGRATE] ── U02 Scheme Holdings company links [READY TO INTEGRATE]
 ```
 
 ## Current status
@@ -174,6 +181,8 @@ M01 + Supabase credentials ── S01 Raw-file archive
 | D07 | P1 | Complete prominent market freshness/stale warning | `DONE` | `RELEASED` | None | [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13) merged as `6ac058a` after explicit approval. Integrated [validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52224603461) and production build `0063c3fe-c20a-40d6-ae01-78a718e8eb8e` passed. Live 8-view/390/320 px/midnight/invalid-date/missing-quote checks passed, zero browser errors; all eight asset hashes matched. Financial datasets unchanged. |
 | D08 | P0 | Resolve obsolete EOD PR #7 | `DONE` | `N/A` | None | [#7](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/7) closed as superseded on 2026-12-27; `mergedAt: null`, branch/history retained, open EOD queue empty. Future changed-candidate/required-CI proof stays under D06; do not fabricate a snapshot to test it. |
 | D09 | P0 | Publish validated EOD prices without a daily manual merge | `VERIFY` | `INTEGRATED CHECK` | Genuine changed-snapshot automatic merge/deployment and served-date proof | [Run 52271545959](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52271545959) passed scoped credential/merge preflight and 58 focused tests. Repository auto-merge is on. Actual EOD 2026-12-24 NO_CHANGES; no PR, merge or data changes. Manual no-op does not prove write/merge/deployment or scheduled operation. |
+| U01 | P1 | Open Screener.in research from portfolio movements | `IN PROGRESS` | `READY TO INTEGRATE` | None | Implemented on local branch `codex/screener-company-links`; link resolver, shared rendering, styles, focused Node tests and browser checks pass. Awaiting integration decision. See U01 implementation evidence below. |
+| U02 | P1 | Open Screener.in research from Scheme Holdings | `IN PROGRESS` | `READY TO INTEGRATE` | None; reuses verified U01 helper | Holdings uses the same resolver and link rendering; all four categories and both views checked in browser. Awaiting integration decision. See U02 implementation evidence below. |
 | M01 | P1 | Prove the first monthly GitHub refresh | `BLOCKED` | `VERIFYING` | Invesco HTTP 403; Union connection refused | [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494), November 2026: 11 required AMC downloads, report/raw artifact retained, completeness gate rejected Invesco/Union missing sources; `outputs: []`, no PR or production change. Actionable failure feedback is obtained; complete 30-scheme cloud path is not yet proved. |
 | M02 | P1 | Complete representative monthly end-to-end CI fixtures | `DONE` | `RELEASED` | None | [#12](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/12) merged as `9c3846c`; branch/PR CI and [integrated validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144972004) passed. Five full-controller fixtures cover all 30 schemes, 13 shared sources, XLSX/ZIP/BOI Index, pre-launch/zero/ISIN history, incremental no-op and source/hash/month failures. 149 Python tests: OK, seven optional raw-file checks skipped. |
 | M03 | P1 | Enable monthly discovery checks | `BLOCKED` | `NOT STARTED` | M01, required-source fixes, schedule decision; M02 done | No monthly cron exists. Add previous-month targeting and at-most-one monthly PR after complete 30-scheme validation. Incomplete attempts must preserve production and leave an actionable report. |
@@ -447,6 +456,98 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   audit. This verifies setup/read/no-op behavior, not token write scope,
   automatic merging, a new deployment or any scheduled-run acceptance.
 
+### U01 — Open Screener.in research from portfolio movements
+
+- **Outcome:** Clicking an eligible company name opens its Screener.in company
+  page in a new tab across every category and movement filter, including
+  increases, reductions, new entries and exits.
+- **Why it matters:** Users can investigate a company's fund activity directly
+  from the results they are reviewing instead of searching for it manually.
+- **Feedback:** Check whether existing ISIN-based metadata distinguishes current
+  NSE ordinary equities from unsupported or historical instruments. If identity
+  is uncertain, keep the name plain text rather than guessing a destination.
+- **Implementation starting points:** `stocks-to-read-ui/portfolio_movement_screener.js`
+  (`makeRow`, `tickerFor`, `tickerDescription`) and
+  `stocks-to-read-ui/portfolio_movement_screener.css`; `index.html` only if needed
+  for the existing asset-loading convention. Reuse one eligibility/link helper
+  for both views. Read `PROJECT_MANIFEST.yaml` first. Inspect source/exchange,
+  instrument and historical metadata; a nonempty ticker alone is insufficient.
+- **Verification:** Focused link-resolution checks for Bajaj Auto, symbols with
+  punctuation/URL-significant characters, BSE-only, missing metadata,
+  historical-only and special-instrument cases. In a browser, click one real
+  link, activate it with the keyboard and check touch-sized layout and focus.
+- **Acceptance:**
+  - Bajaj Auto opens `https://www.screener.in/company/BAJAJ-AUTO/` exactly;
+    use `https://www.screener.in/company/<encoded-NSE-symbol>/` for other eligible
+    companies, without adding `/consolidated/`.
+  - Resolve identities through existing ISIN-based verified ticker metadata;
+    never guess from company names or map a special instrument to ordinary equity.
+  - BSE-only companies, absent/unverified or historical-only tickers, rights,
+    preference shares and other special instruments remain visible as plain text.
+  - Links use a subtle underline, visible keyboard focus and a tooltip stating
+    that Screener.in opens in a new tab. Use `target="_blank"` with
+    `rel="noopener noreferrer"` and escape names/attributes appropriately.
+  - Opening a link preserves the original selected category, month, filters,
+    search, result order and scroll position. Mouse, keyboard and touch work.
+  - Financial datasets, quantities, quotes, unavailable-value displays and
+    existing table interactions remain unchanged. Do not regenerate data merely
+    to add navigation; browser rendering must not depend on third-party page checks.
+- **Blocked by:** None. User confirmed scope on 2026-12-29; ready for implementation.
+- **Implementation/evidence (2026-12-29):** Added
+  `stocks-to-read-ui/evaluate_research_link.js`; it links only current
+  `NSE bhavcopy` identities (`historical === false`) and excludes BSE-only,
+  missing, security-master/rights, preference and historical identities.
+  `makeRow` renders eligible names through the shared helper with
+  `target="_blank"` and `rel="noopener noreferrer"`; styles add underline,
+  focus-visible outline and a 26px touch target at 390px. `node --test
+  tests/test_research_links.cjs` passed 5 checks covering Bajaj Auto, `M&M`
+  encoding, non-EQ NSE series, excluded identities and malformed metadata.
+  All 175 Python tests passed (7 optional original-file skips). Browser check:
+  all four categories and both views rendered only valid links (269/272,
+  55/56, 112/112, 152/152 movement; 81/82, 59/61, 113/114, 92/94 holdings);
+  excluded names stayed plain text; excluded names stayed plain text; real mouse click and keyboard Enter kept
+  URL, month, search, order and scroll position intact; links use native
+  `target="_blank"` with `rel="noopener noreferrer"`. Browser checks in
+  Chromium confirmed plain clicks open a foreground tab; Chromium blocks web
+  content from forcing a background tab, so background opening requires the
+  browser's native modifier/context-menu action (Cmd/Ctrl-click, middle-click
+  or Open link in new tab). No JavaScript errors.
+
+### U02 — Open Screener.in research from Scheme Holdings
+
+- **Outcome:** Eligible company names in Scheme Holdings open the same Screener.in
+  destinations with the same presentation and fallback rules as Movement.
+- **Why it matters:** Users can research a company consistently wherever its
+  holdings appear, including stocks absent from the current movement results.
+- **Feedback:** Confirm that holdings-only metadata supports the same safe identity
+  checks; unsupported holdings must remain readable without a misleading link.
+- **Implementation starting point:** Reuse U01's helper in `renderHoldings` inside
+  `stocks-to-read-ui/portfolio_movement_screener.js` and its shared link styles.
+- **Verification:** Exercise an eligible holding, a holdings-only identity and an
+  excluded holding; check category, scheme, month and search controls in both
+  views on desktop and a narrow touch viewport. Run the relevant existing checks
+  and project-required validation; record concrete evidence in this board.
+- **Acceptance:**
+  - The same eligible ISIN produces the same destination in both views across
+    all four categories; every U01 eligibility and accessibility rule also applies.
+  - BSE-only, missing, historical-only and special-instrument holdings stay plain
+    text, with reported names, quantities and missing-data behavior preserved.
+  - A real click opens a new tab and leaves the originating view, selected
+    category/scheme/month, search, sorting and scroll position intact.
+  - Existing table controls and both views continue to work with mouse, keyboard
+    and touch; no new browser errors appear.
+  - Record implementation/verification status accurately. Run feature closeout
+    only after the user explicitly marks the feature completed, approved or shipped.
+- **Blocked by:** U01's shared link behavior; no dependency on market-refresh or
+  monthly-acquisition work.
+- **Implementation/evidence (2026-12-29):** Reused the same helper in
+  `renderHoldings`; browser checks covered all four categories, scheme/month
+  selection, search, excluded holdings and narrow 390px/320px layouts with no
+  page overflow. A real click on Bajaj Auto in Mahindra Manulife holdings
+  preserved category, scheme, October month, search, view and scroll; keyboard
+  focus showed the 3px focus outline on the shared `.company-link` style; the whole name plus small arrow is the click target.
+  Staged-site copy lists and CI syntax/test steps include the new helper.
+
 ### M01 — Prove the first monthly GitHub refresh
 
 - **Cloud evidence:** [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494)
@@ -599,3 +700,7 @@ artifact, or production verification that supports the change.
 | 2026-12-28 | D09 | `IN PROGRESS` | `VERIFY` | #15 implementation commit 31f94b2 passed push/PR GitHub validation and Cloudflare preview; ready for credential/settings and integration decision. No production activation or data changes. |
 | 2026-12-28 | D09 | `VERIFY` | `VERIFY` | User approved integration; #15 merged as b5d7afd. Integrated CI and Cloudflare production build passed. Token not yet saved (user confirmed), auto-merge off; live-site checks returned HTTP 403 from this environment. Unattended publication remains unproved. |
 | 2026-12-28 | D09 | `VERIFY` | `VERIFY` | Manual run 52271545959 passed credential/merge preflight and 58 tests; auto-merge enabled. Actual 2026-12-24 NO_CHANGES, no PR/merge. Setup verified; first genuine automatic data publication and scheduled evidence remain. |
+| 2026-12-29 | U01 | — | `READY` | User confirmed Screener.in link scope and requested actionable Kanban tasks; Movement task recorded, implementation not started. |
+| 2026-12-29 | U02 | — | `BLOCKED` | Scheme Holdings task recorded; depends only on U01 shared link behavior. |
+| 2026-12-29 | U01 | `READY` | `IN PROGRESS` | Shared resolver, link rendering, underline/focus/touch styles and focused checks implemented on local branch `codex/screener-company-links`. |
+| 2026-12-29 | U02 | `BLOCKED` | `IN PROGRESS` | Scheme Holdings reuses U01 helper; four-category/two-view browser checks pass. Both tasks ready to integrate pending decision. |
