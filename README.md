@@ -37,9 +37,9 @@ application API or database dependency for the current screener.
 
 GitHub Actions runs validation and refresh jobs; merges to protected `main`
 trigger Cloudflare publication. Monthly refreshes propose human-reviewed data
-PRs. D09 prepares automatic merging for validated EOD-only proposals after
-required checks; it needs the scoped secret and repository auto-merge setting
-before activation. The operating board records actual activation/live proof. Normalized history and website datasets
+PRs. D09's EOD-only automatic merge path is integrated through PR #15; it
+requires the scoped secret and repository auto-merge setting before it can
+publish unattended. The operating board records setup and live proof. Normalized history and website datasets
 are versioned in Git; raw sources stay local or in 30-day run artifacts until
 durable archival is implemented. The current workflow triggers, evidence and
 remaining backend work are owned by [the operating board](P0_AUTOMATION_KANBAN.md#backend-and-automation-snapshot).
@@ -329,9 +329,11 @@ the job stops and the next run rebuilds from current inputs.
 
 ### Activate unattended EOD publication (D09)
 
-Implementation and setup must be reviewed before production activation. D09 in
-[the operating board](P0_AUTOMATION_KANBAN.md) owns the actual activation status
-and live evidence; adding workflow code alone does not complete the task.
+PR #15 was approved and merged on 2026-12-28; integrated CI and the connected
+Cloudflare production build passed. The scheduled workflow is on `main`, but
+its publication preflight requires the following one-time setup. D09 in
+[the operating board](P0_AUTOMATION_KANBAN.md) owns actual setup and live
+changed-snapshot evidence; integration alone does not complete the task.
 
 1. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
    with **Only select repositories** set to `mutual-fund-portfolio-screener`.
@@ -349,8 +351,8 @@ and live evidence; adding workflow code alone does not complete the task.
    enable **Allow auto-merge** and keep squash merging available. Preserve
    protected `main`: up-to-date required `test`, resolved conversations, and
    force-push/deletion restrictions. No branch-protection bypass is used.
-4. After the implementation is approved and merged, dispatch **Refresh daily
-   EOD market data** from `main`. Verify a real changed snapshot through required
+4. After the secret and repository setting are configured, dispatch **Refresh
+   daily EOD market data** from `main`. Verify a real changed snapshot through required
    CI, automatic merge, Cloudflare production deployment and the served EOD
    date. A successful no-op does not prove automatic publication. Continue
    observing scheduled runs, including a no-op/failure path, before closeout.
