@@ -24,7 +24,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Check Python syntax
-        run: python -m py_compile download_monthly_portfolios.py build_normalized_holdings_dataset.py build_consolidated_holdings_workbook.py build_daily_eod_market_data.py run_data_refresh.py stage_category_scheme_expansion.py stocks-to-read-ui/generate_portfolio_movement_data.py stocks-to-read-ui/generate_scheme_holdings_data.py
+        run: python -m py_compile download_monthly_portfolios.py build_normalized_holdings_dataset.py build_consolidated_holdings_workbook.py build_daily_eod_market_data.py publish_eod_pull_request.py run_data_refresh.py stage_category_scheme_expansion.py stocks-to-read-ui/generate_portfolio_movement_data.py stocks-to-read-ui/generate_scheme_holdings_data.py
 
       - name: Check JavaScript syntax
         run: |

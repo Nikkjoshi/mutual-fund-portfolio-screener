@@ -15,10 +15,11 @@ on:
   schedule:
     # 9:45 PM IST (16:15 UTC), Monday-Friday.
     - cron: "15 16 * * 1-5"
+    # 7:30 AM IST (02:00 UTC), daily; includes late Friday files on Saturday.
+    - cron: "0 2 * * *"
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: daily-eod-market-refresh
@@ -32,16 +33,37 @@ jobs:
       TARGET_DATE: ${{ inputs.date }}
       LOOKBACK_DAYS: ${{ inputs.lookback_days || '10' }}
     steps:
-      - name: Check out repository
+      - name: Require production branch and scoped automation credential
+        env:
+          EOD_TOKEN: ${{ secrets.EOD_AUTOMATION_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Run EOD publication only from main."
+            exit 1
+          fi
+          if [[ -z "$EOD_TOKEN" ]]; then
+            echo "::error::Missing EOD_AUTOMATION_TOKEN repository secret; no fallback to GITHUB_TOKEN."
+            exit 1
+          fi
+
+      - name: Check out current production inputs
         uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.EOD_AUTOMATION_TOKEN }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Verify repository merge prerequisites
+        env:
+          GH_TOKEN: ${{ secrets.EOD_AUTOMATION_TOKEN }}
+        run: python publish_eod_pull_request.py check
+
       - name: Run focused EOD tests
-        run: python -m unittest tests.test_daily_eod_market_data -v
+        run: python -m unittest tests.test_daily_eod_market_data tests.test_eod_publication tests.test_daily_eod_workflow -v
 
       - name: Prepare isolated staging area
         run: |
@@ -106,38 +128,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Open a review pull request when data changed
+      - name: Propose EOD-only update and request protected auto-merge
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.EOD_AUTOMATION_TOKEN }}
+        run: python publish_eod_pull_request.py publish
+
+      - name: Report refresh failure
+        if: failure()
         run: |
-          open_eod_prs="$(gh pr list \
-            --base main \
-            --state open \
-            --limit 1000 \
-            --json headRefName \
-            --jq '[.[] | select(.headRefName | startswith("automation/eod-"))] | length')"
-          if [[ "$open_eod_prs" -gt 0 ]]; then
-            echo "An EOD automation pull request is already open; skipping a new proposal."
-            exit 0
-          fi
-
-          git add \
-            stocks-to-read-ui/daily_eod_market_data.js \
-            market-data/manifest.json
-          if git diff --cached --quiet; then
-            echo "No newer market snapshot is available; no pull request is needed."
-            exit 0
-          fi
-
-          as_of="$(python -c 'import json; print(json.load(open("market-data/manifest.json"))["asOf"])')"
-          branch="automation/eod-$as_of-${GITHUB_RUN_ID}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          git commit -m "Refresh EOD market data for $as_of"
-          git push --set-upstream origin "$branch"
-          gh pr create \
-            --base main \
-            --head "$branch" \
-            --title "Refresh EOD market data for $as_of" \
-            --body "Automated EOD refresh from official NSE and BSE files. Review the retained artifact's source hashes, coverage, and unmatched ISINs before merging. Cloudflare deploys only after this pull request reaches main."
+          echo "::error::EOD refresh failed. Inspect this run, credential expiry and pending EOD PRs; rerun after fixing the cause."
+          echo "EOD refresh failed; review the run logs and pending EOD PRs before retrying." >> "$GITHUB_STEP_SUMMARY"

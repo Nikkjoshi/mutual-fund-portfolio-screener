@@ -32,12 +32,21 @@ class DailyEodWorkflowTests(unittest.TestCase):
     def test_scheduled_runs_fall_back_to_default_lookback(self):
         self.assertIn("LOOKBACK_DAYS: ${{ inputs.lookback_days || '10' }}", self.text)
 
-    def test_prevents_multiple_open_eod_automation_pull_requests(self):
-        self.assertIn("gh pr list", self.text)
-        self.assertIn("--state open", self.text)
-        self.assertIn('startswith("automation/eod-")', self.text)
-        self.assertIn("open_eod_prs", self.text)
-        self.assertLess(self.text.index("open_eod_prs"), self.text.index("gh pr create"))
+    def test_morning_catchup_includes_saturday_and_sunday(self):
+        self.assertIn('cron: "0 2 * * *"', self.text)
+
+    def test_publisher_replaces_the_silent_open_pr_skip(self):
+        self.assertIn("python publish_eod_pull_request.py publish", self.text)
+        self.assertNotIn("skipping a new proposal", self.text)
+
+    def test_scoped_secret_is_required_for_checkout_and_publication(self):
+        self.assertIn("token: ${{ secrets.EOD_AUTOMATION_TOKEN }}", self.text)
+        self.assertIn("GH_TOKEN: ${{ secrets.EOD_AUTOMATION_TOKEN }}", self.text)
+        self.assertNotIn("GH_TOKEN: ${{ github.token }}", self.text)
+        self.assertIn("contents: read", self.text)
+        self.assertIn('"$GITHUB_REF" != "refs/heads/main"', self.text)
+        self.assertLess(self.text.index("python publish_eod_pull_request.py check"),
+                        self.text.index("Download, build, and validate candidate snapshot"))
 
     def test_builds_in_staging_and_runs_eod_safety_checks(self):
         self.assertIn("$RUNNER_TEMP/eod-refresh", self.text)
@@ -56,8 +65,7 @@ class DailyEodWorkflowTests(unittest.TestCase):
         self.assertIn("stocks-to-read-ui/daily_eod_market_data.js", self.text)
         self.assertIn("market-data/manifest.json", self.text)
         self.assertIn("Unexpected tracked output changed", self.text)
-        self.assertIn("gh pr create", self.text)
-        self.assertIn("--base main", self.text)
+        self.assertIn("python publish_eod_pull_request.py publish", self.text)
 
 
 if __name__ == "__main__":

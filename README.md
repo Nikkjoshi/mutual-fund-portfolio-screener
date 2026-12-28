@@ -12,6 +12,7 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 | `stocks-to-read-ui/generate_portfolio_movement_data.py` | Converts normalized holdings into movement data for the website. |
 | `stocks-to-read-ui/generate_scheme_holdings_data.py` | Converts normalized holdings into scheme-by-scheme history for the website. |
 | `build_daily_eod_market_data.py` | Builds daily NSE/BSE prices, LTP, and market capitalisation. |
+| `publish_eod_pull_request.py` | Validates EOD-only proposals and requests protected squash auto-merge. |
 | `stocks-to-read-ui/index.html` | Opens the screener website. |
 | `wrangler.jsonc` | Tells Cloudflare which static website folder to publish. |
 | `run_data_refresh.py` | Runs the monthly pipeline safely and reports whether new UI data is ready. |
@@ -34,9 +35,11 @@ JSON → movement/history datasets → the static website. Official NSE/BSE EOD
 files are a separate daily branch joined by ISIN. There is no request-time
 application API or database dependency for the current screener.
 
-GitHub Actions runs validation and refresh jobs; reviewed merges to `main`
-trigger Cloudflare publication. Refresh jobs propose data PRs rather than
-auto-merging or publishing directly. Normalized history and website datasets
+GitHub Actions runs validation and refresh jobs; merges to protected `main`
+trigger Cloudflare publication. Monthly refreshes propose human-reviewed data
+PRs. D09 prepares automatic merging for validated EOD-only proposals after
+required checks; it needs the scoped secret and repository auto-merge setting
+before activation. The operating board records actual activation/live proof. Normalized history and website datasets
 are versioned in Git; raw sources stay local or in 30-day run artifacts until
 durable archival is implemented. The current workflow triggers, evidence and
 remaining backend work are owned by [the operating board](P0_AUTOMATION_KANBAN.md#backend-and-automation-snapshot).
@@ -305,13 +308,64 @@ The GitHub workflow **Refresh daily EOD market data** runs the focused EOD tests
 builds a candidate snapshot in an isolated staging directory, and applies the
 same date, coverage, and unmatched-ISIN publication gates. It retains the
 official exchange files, manifest, and run log as a 30-day workflow artifact.
-When a newer valid trading day exists, it opens a review pull request containing
-only `daily_eod_market_data.js` and `market-data/manifest.json`. Duplicate
-dates, holidays, and unchanged data finish without opening a pull request. The
-workflow supports manual dispatch and a Monday-Friday schedule at 9:45 PM IST
-(16:15 UTC). It keeps at most one open `automation/eod-*` pull request, and
-scheduled-run verification remains pending until the first five runs, including
-a holiday or duplicate no-op, are reviewed.
+When a valid changed snapshot exists, `publish_eod_pull_request.py` rechecks
+current input identities, dates, coverage and the two-file diff. It creates an
+immutable `automation/eod-<date>-<run>-<attempt>` branch and requests squash
+auto-merge only for that exact PR head after protected `main`'s required checks.
+Code and monthly holdings changes keep their normal review path.
+
+The configured runs are 9:45 PM IST Monday-Friday (16:15 UTC), plus a daily
+7:30 AM IST catch-up (02:00 UTC). Saturday catches late Friday files. GitHub
+schedules are best effort; check/deploy completion is not guaranteed at an exact
+clock time. Manual dispatch remains available from `main` only. The existing
+freshness warning remains visible if an update is delayed.
+
+Duplicate dates, holidays and unchanged snapshots create no PR. A changed
+candidate replaces earlier proposals only when their credential owner, managed
+marker and exact EOD-only file list match; old PRs close without deleting their
+branches or audit history. An unknown EOD proposal fails visibly for inspection
+rather than silently suppressing new prices. If `main` advances during a build,
+the job stops and the next run rebuilds from current inputs.
+
+### Activate unattended EOD publication (D09)
+
+Implementation and setup must be reviewed before production activation. D09 in
+[the operating board](P0_AUTOMATION_KANBAN.md) owns the actual activation status
+and live evidence; adding workflow code alone does not complete the task.
+
+1. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
+   with **Only select repositories** set to `mutual-fund-portfolio-screener`.
+   Grant **Contents: Read and write** and **Pull requests: Read and write**;
+   metadata read access is automatic. No Administration or Workflows write
+   permission is needed for daily data proposals. Set and record its expiry;
+   renew the secret before expiry.
+2. Store it as **EOD_AUTOMATION_TOKEN** in the repository's
+   [Actions secrets](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/settings/secrets/actions).
+   Paste it directly into GitHub, never chat or a repository file. The workflow
+   uses it for checkout/push and PR/merge operations, so required CI can run
+   without a daily bot-workflow approval. Missing/expired credentials fail;
+   there is no `GITHUB_TOKEN` fallback.
+3. In [repository settings](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/settings),
+   enable **Allow auto-merge** and keep squash merging available. Preserve
+   protected `main`: up-to-date required `test`, resolved conversations, and
+   force-push/deletion restrictions. No branch-protection bypass is used.
+4. After the implementation is approved and merged, dispatch **Refresh daily
+   EOD market data** from `main`. Verify a real changed snapshot through required
+   CI, automatic merge, Cloudflare production deployment and the served EOD
+   date. A successful no-op does not prove automatic publication. Continue
+   observing scheduled runs, including a no-op/failure path, before closeout.
+
+The run log, step summary and audit artifact expose failures. Use GitHub's
+Actions notification preferences to receive failed-run notifications. No new
+email/webhook service is configured. Check credential expiry, the run logs and
+pending EOD PRs when investigating a missing morning update.
+
+Offline verification (synthetic snapshots, real temporary Git remotes and
+simulated GitHub responses; no network or production writes):
+
+```bash
+python3 -m unittest tests.test_daily_eod_market_data tests.test_eod_publication tests.test_daily_eod_workflow -v
+```
 
 Known source-to-exchange ISIN aliases (for example the S.P. Apparels source ISIN
 mapped to its current exchange ISIN) and explicitly known unmatched securities
