@@ -14,7 +14,7 @@
 - [x] Add a coded completeness gate so an incomplete month cannot be published.
 - [x] Close superseded EOD PR #7 without merging (D08); history preserved, proposal queue cleared on 2026-12-27.
 - [ ] Verify the first five scheduled EOD runs (D06); two scheduled runs observed, plus a passing expanded-input manual no-op.
-- [ ] Publish the verified prominent EOD freshness indicator (D07). #13 passes required CI/preview and local browser checks; >3 India-calendar days, including weekends/holidays. Await production approval, then merge and verify live.
+- [x] Publish the prominent EOD freshness indicator (D07). #13 merged on 2026-12-28; integrated CI, production deployment, all eight live category/view checks and release asset hashes passed. Warns after >3 India-calendar days, including weekends/holidays; prices/holdings unchanged.
 - [ ] Complete the 30-scheme monthly cloud proof (M01). First November trial stopped safely on Invesco HTTP 403 and Union connection refusal; audit artifacts retained, production unchanged.
 - [x] Integrate five representative full-controller CI fixtures (M02). #12 merged; 149 Python tests OK with seven optional original-file checks skipped, PR and post-merge GitHub validation passed.
 - Record inconsistencies as GitHub Issues with the affected scheme, month, expected result, and evidence.
