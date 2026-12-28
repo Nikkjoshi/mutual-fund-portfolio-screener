@@ -22,7 +22,7 @@ automation:
   daily_eod_publisher: publish_eod_pull_request.py
   daily_eod_validation: tests/test_eod_publication.py and tests/test_daily_eod_workflow.py
   daily_eod_secret: EOD_AUTOMATION_TOKEN, fine-grained and limited to this repository with Contents and Pull requests read/write
-  daily_eod_activation: PR 15 integrated as b5d7afd; scheduled workflow on main; unattended publication awaits EOD_AUTOMATION_TOKEN, repository auto-merge and live changed-snapshot proof; no GITHUB_TOKEN fallback
+  daily_eod_activation: Credential and repository merge preflight passed in manual run 52271545959; auto-merge enabled; actual snapshot NO_CHANGES at 2026-12-24; changed-snapshot automatic publication proof remains D09
   daily_eod_decision: docs/decisions/2026-12-28-automate-eod-publication.md
   operating_board: P0_AUTOMATION_KANBAN.md
   canonical_history: data/normalized_holdings.json

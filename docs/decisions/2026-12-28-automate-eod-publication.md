@@ -1,9 +1,9 @@
 # Automatically publish validated daily EOD snapshots
 
 **Status:** Accepted on 2026-12-28. The user approved integration and PR #15
-merged as `b5d7afd897f55569f5b092548e3d5f237fca7d1b`. Scoped credential setup,
-repository auto-merge and live changed-snapshot proof remain D09 on the
-operating board; integration does not establish unattended operation.
+merged as `b5d7afd897f55569f5b092548e3d5f237fca7d1b`. The operating board's
+D09 owns configuration and live-run evidence; integration or a successful
+no-op alone does not establish unattended changed-snapshot publication.
 
 ## Context
 
