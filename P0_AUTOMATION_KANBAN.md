@@ -420,17 +420,15 @@ already proved; only D06's scheduled-operation acceptance remains open there.
 - **Verification:** 58 focused checks pass, including real temporary Git pushes
   and simulated GitHub failure/race paths. Full suite: 175 Python tests OK,
   seven optional original-file checks skipped; eight JS freshness tests pass.
-  No production price, monthly holdings, enabled schedule or settings changed.
-  [Implementation push CI](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52230578448)
+  These checks used synthetic data; no production prices or monthly holdings
+  changed. [Implementation push CI](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52230578448)
   and [PR CI](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52230640818)
   passed for `31f94b2`; Cloudflare preview build
   `c530fa79-446a-4eb0-9cc1-968ebddcddba` passed. [PR #15](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/15)
   was subsequently merged after approval. [Integrated validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52231322037)
   and Cloudflare production build `dbe18471-5941-4b3b-84db-dddd48123791`
   passed. Public URL checks from this environment returned HTTP 403, so served
-  asset/date verification is not claimed. Browser-based settings access is also
-  unavailable because the workspace symlink prevents the browser tool starting.
-  No financial datasets changed. Actual changed-snapshot cloud proof remains;
+  asset/date verification is not claimed. No financial datasets changed. Actual changed-snapshot cloud proof remains;
   this is not an operational closeout.
 
 ### M01 — Prove the first monthly GitHub refresh

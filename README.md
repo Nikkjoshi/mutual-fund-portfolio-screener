@@ -39,8 +39,8 @@ GitHub Actions runs validation and refresh jobs; merges to protected `main`
 trigger Cloudflare publication. Monthly refreshes propose human-reviewed data
 PRs. D09's EOD-only automatic merge path is integrated through PR #15; it
 requires the scoped secret and repository auto-merge setting before it can
-publish unattended. The operating board records setup and live proof. Normalized history and website datasets
-are versioned in Git; raw sources stay local or in 30-day run artifacts until
+publish unattended. The operating board records setup and live proof.
+Normalized history and website datasets are versioned in Git; raw sources stay local or in 30-day run artifacts until
 durable archival is implemented. The current workflow triggers, evidence and
 remaining backend work are owned by [the operating board](P0_AUTOMATION_KANBAN.md#backend-and-automation-snapshot).
 
