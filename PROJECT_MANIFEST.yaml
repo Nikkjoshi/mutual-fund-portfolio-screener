@@ -17,8 +17,13 @@ automation:
   cloud_mode: Add --skip-workbook to run the data path without the desktop Excel exporter
   monthly_workflow: .github/workflows/refresh_monthly_portfolios.yml
   daily_eod_workflow: .github/workflows/refresh_daily_eod_market_data.yml
-  daily_eod_schedule: Monday-Friday at 9:45 PM IST (16:15 UTC); manual dispatch retained
-  daily_eod_pr_rule: At most one open automation/eod-* pull request at a time
+  daily_eod_schedule: Monday-Friday at 9:45 PM IST (16:15 UTC) plus daily 7:30 AM IST catch-up (02:00 UTC); manual dispatch retained
+  daily_eod_pr_rule: Replace only trusted superseded EOD proposals; retain their branches; request squash auto-merge after required checks for the two generated EOD files only
+  daily_eod_publisher: publish_eod_pull_request.py
+  daily_eod_validation: tests/test_eod_publication.py and tests/test_daily_eod_workflow.py
+  daily_eod_secret: EOD_AUTOMATION_TOKEN, fine-grained and limited to this repository with Contents and Pull requests read/write
+  daily_eod_activation: D09 implementation pending review and activation; repository auto-merge and scoped secret are required, with no GITHUB_TOKEN fallback
+  daily_eod_decision: docs/decisions/2026-12-28-automate-eod-publication.md
   operating_board: P0_AUTOMATION_KANBAN.md
   canonical_history: data/normalized_holdings.json
   integration_validation: tests/test_monthly_refresh_end_to_end.py
