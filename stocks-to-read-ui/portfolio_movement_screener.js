@@ -605,7 +605,7 @@ function updateCategoryCopy(payload) {
   if (pageDescription) pageDescription.textContent = copy.description;
   if (viewSwitcher) viewSwitcher.setAttribute("aria-label", `${copy.label} data views`);
   if (requestSchemeButton) {
-    requestSchemeButton.href = `mailto:?subject=${encodeURIComponent(`Request another ${copy.label} scheme`)}&body=${encodeURIComponent("Scheme name:\nAMC:\nWhy this scheme would be useful:\n")}`;
+    requestSchemeButton.href = `mailto:ailearnings610@gmail.com?subject=${encodeURIComponent(`Request another ${copy.label} scheme`)}&body=${encodeURIComponent("Scheme name:\nAMC:\nWhy this scheme would be useful:\n")}`;
   }
   if (payload) {
     const label = payload.label || copy.label;
