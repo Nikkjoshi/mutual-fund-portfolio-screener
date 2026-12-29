@@ -20,6 +20,9 @@ manual run 52271545959; repository auto-merge is enabled. The actual snapshot
 was a safe 2026-12-24 no-op. Unattended changed-snapshot publication remains
 unproved.
 
+Screener.in company links (U01/U02) shipped on 2026-12-29 through PR #19;
+all eight live category/view checks and nine served asset hashes passed.
+
 **Current priority:** D09 — verify the first genuine changed EOD snapshot
 through protected automatic merge and Cloudflare. One-time credential/settings
 preflight now passes; the manual cloud run correctly made no data changes.
@@ -65,6 +68,10 @@ All three workflows live under `.github/workflows/` and are active in
   The missing empty `previews` block was fixed in #10. Preview and production
   builds plus all eight live category/view checks passed; this is not pending
   product setup.
+- **Company research links:** U01/U02 released through [PR #19](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/19).
+  Movement and Holdings use the same verified-identity Screener.in links across
+  all four categories. Native Command-click keeps Brave on the originating page;
+  excluded identities stay plain text. Acceptance and release evidence are below.
 - **Freshness UI:** #13 released on 2026-12-28; EOD date/age are prominent in
   every category/view. >3 India-calendar-day warning, weekends/holidays counted.
   Live desktop/mobile/date-boundary checks passed; all eight release asset
@@ -101,11 +108,6 @@ All three workflows live under `.github/workflows/` and are active in
 5. **S01 (P2):** Select/provision Supabase and secrets, then prove one month's
    raw-file upload/download checksum round-trip. This is durable archival,
    not required to keep the current static website working.
-
-6. **U01 → U02:** Screener.in company-name links are implemented on local
-   branch `codex/screener-company-links` for both Movement and Scheme Holdings.
-   Focused Node tests, the full Python suite and browser checks passed; the
-   tasks await an integration decision.
 
 Execution is now authorized by the user's request to work through the board.
 #7 was closed without merging and manual monthly/EOD verification was dispatched.
@@ -165,7 +167,7 @@ D01 ── M01 First monthly run [source-blocked] ── M03 Monthly schedule
 
 M01 + Supabase credentials ── S01 Raw-file archive
 
-U01 Movement company links [READY TO INTEGRATE] ── U02 Scheme Holdings company links [READY TO INTEGRATE]
+U01 Movement company links [DONE] ── U02 Scheme Holdings company links [DONE]
 ```
 
 ## Current status
@@ -181,8 +183,8 @@ U01 Movement company links [READY TO INTEGRATE] ── U02 Scheme Holdings compa
 | D07 | P1 | Complete prominent market freshness/stale warning | `DONE` | `RELEASED` | None | [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13) merged as `6ac058a` after explicit approval. Integrated [validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52224603461) and production build `0063c3fe-c20a-40d6-ae01-78a718e8eb8e` passed. Live 8-view/390/320 px/midnight/invalid-date/missing-quote checks passed, zero browser errors; all eight asset hashes matched. Financial datasets unchanged. |
 | D08 | P0 | Resolve obsolete EOD PR #7 | `DONE` | `N/A` | None | [#7](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/7) closed as superseded on 2026-12-27; `mergedAt: null`, branch/history retained, open EOD queue empty. Future changed-candidate/required-CI proof stays under D06; do not fabricate a snapshot to test it. |
 | D09 | P0 | Publish validated EOD prices without a daily manual merge | `VERIFY` | `INTEGRATED CHECK` | Genuine changed-snapshot automatic merge/deployment and served-date proof | [Run 52271545959](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52271545959) passed scoped credential/merge preflight and 58 focused tests. Repository auto-merge is on. Actual EOD 2026-12-24 NO_CHANGES; no PR, merge or data changes. Manual no-op does not prove write/merge/deployment or scheduled operation. |
-| U01 | P1 | Open Screener.in research from portfolio movements | `VERIFY` | `VERIFYING` | Required CI and production verification | User authorized production release on 2026-12-29. Updated branch preserves main's 2026-12-28 EOD snapshot. 175 Python tests OK (7 optional skips), 13 JS checks pass; release verification underway. |
-| U02 | P1 | Open Screener.in research from Scheme Holdings | `VERIFY` | `VERIFYING` | Required CI and production verification | Shares U01 resolver and rendering. User approved local behavior and production release; native Command-click keeps Brave on the originating page. |
+| U01 | P1 | Open Screener.in research from portfolio movements | `DONE` | `RELEASED` | None | [PR #19](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/19) merged as `2de663a`; integrated CI and Cloudflare production build passed. All eight live category/view checks, Bajaj Auto popup/state, keyboard focus, 390px layout and nine asset hashes verified. Financial datasets unchanged; EOD 2026-12-28 retained. |
+| U02 | P1 | Open Screener.in research from Scheme Holdings | `DONE` | `RELEASED` | None | Released with U01 through #19; shared resolver/rendering verified in all four live Holdings views. Excluded identities remain plain text; native background-opening behavior documented in README. |
 | M01 | P1 | Prove the first monthly GitHub refresh | `BLOCKED` | `VERIFYING` | Invesco HTTP 403; Union connection refused | [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494), November 2026: 11 required AMC downloads, report/raw artifact retained, completeness gate rejected Invesco/Union missing sources; `outputs: []`, no PR or production change. Actionable failure feedback is obtained; complete 30-scheme cloud path is not yet proved. |
 | M02 | P1 | Complete representative monthly end-to-end CI fixtures | `DONE` | `RELEASED` | None | [#12](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/12) merged as `9c3846c`; branch/PR CI and [integrated validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144972004) passed. Five full-controller fixtures cover all 30 schemes, 13 shared sources, XLSX/ZIP/BOI Index, pre-launch/zero/ISIN history, incremental no-op and source/hash/month failures. 149 Python tests: OK, seven optional raw-file checks skipped. |
 | M03 | P1 | Enable monthly discovery checks | `BLOCKED` | `NOT STARTED` | M01, required-source fixes, schedule decision; M02 done | No monthly cron exists. Add previous-month targeting and at-most-one monthly PR after complete 30-scheme validation. Incomplete attempts must preserve production and leave an actionable report. |
@@ -492,7 +494,7 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   - Financial datasets, quantities, quotes, unavailable-value displays and
     existing table interactions remain unchanged. Do not regenerate data merely
     to add navigation; browser rendering must not depend on third-party page checks.
-- **Blocked by:** None. User confirmed scope on 2026-12-29; ready for implementation.
+- **Blocked by:** None; released on 2026-12-29.
 - **Implementation/evidence (2026-12-29):** Added
   `stocks-to-read-ui/evaluate_research_link.js`; it links only current
   `NSE bhavcopy` identities (`historical === false`) and excludes BSE-only,
@@ -512,6 +514,18 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   content from forcing a background tab, so background opening requires the
   browser's native modifier/context-menu action (Cmd/Ctrl-click, middle-click
   or Open link in new tab). No JavaScript errors.
+
+- **Release evidence (2026-12-29):** User authorized production publication.
+  [PR #19](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/19)
+  merged as `2de663a6de60b700a53ca7fef821a36393fba23b` after push/PR CI and
+  Cloudflare preview success. [Integrated CI](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52445079468)
+  and Cloudflare production build `ecee72c8-e428-4ded-83ef-d42f6113904a` passed.
+  Fresh headless Brave checks passed all eight live views, the exact Bajaj Auto
+  popup URL with original page state preserved, 3px focus and 390px layout;
+  no page errors. All nine served asset SHA-256 hashes match the release.
+  Financial dataset diff against pre-release main is empty; EOD 2026-12-28 is
+  retained. README documents native Command-click background opening. Manifest
+  registers the helper/tests. No material architecture decision or handoff change.
 
 ### U02 — Open Screener.in research from Scheme Holdings
 
@@ -538,8 +552,7 @@ already proved; only D06's scheduled-operation acceptance remains open there.
     and touch; no new browser errors appear.
   - Record implementation/verification status accurately. Run feature closeout
     only after the user explicitly marks the feature completed, approved or shipped.
-- **Blocked by:** U01's shared link behavior; no dependency on market-refresh or
-  monthly-acquisition work.
+- **Blocked by:** None; U01 helper is released and shared by both views.
 - **Implementation/evidence (2026-12-29):** Reused the same helper in
   `renderHoldings`; browser checks covered all four categories, scheme/month
   selection, search, excluded holdings and narrow 390px/320px layouts with no
@@ -547,6 +560,9 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   preserved category, scheme, October month, search, view and scroll; keyboard
   focus showed the 3px focus outline on the shared `.company-link` style; the whole name plus small arrow is the click target.
   Staged-site copy lists and CI syntax/test steps include the new helper.
+
+- **Release evidence (2026-12-29):** Shipped with U01 in #19; shared release
+  and live verification evidence are recorded under U01 above.
 
 ### M01 — Prove the first monthly GitHub refresh
 
@@ -706,3 +722,4 @@ artifact, or production verification that supports the change.
 | 2026-12-29 | U02 | `BLOCKED` | `IN PROGRESS` | Scheme Holdings reuses U01 helper; four-category/two-view browser checks pass. Both tasks ready to integrate pending decision. |
 | 2026-12-29 | U01 / U02 | `IN PROGRESS` | `VERIFY` | User approved production release; merged current main into the release branch to retain EOD 2026-12-28. 175 Python tests OK (7 optional skips) and 13 JS checks pass. CI/deployment proof pending. |
 | 2026-12-29 | U01 / U02 | `VERIFY` | `VERIFY` | Fresh headless Brave check passed all eight local category/view combinations; Bajaj Auto popup URL and original state preserved, 3px keyboard focus and 390px layout verified, no page errors. Required CI and production verification remain. |
+| 2026-12-29 | U01 / U02 | `VERIFY` | `DONE` | User-approved #19 merged as 2de663a; integrated CI, Cloudflare production build, all eight live Brave views and nine asset hashes passed. Financial datasets unchanged; EOD 2026-12-28 retained. |
