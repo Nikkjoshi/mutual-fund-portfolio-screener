@@ -18,6 +18,7 @@
 - [ ] Complete the 30-scheme monthly cloud proof (M01). First November trial stopped safely on Invesco HTTP 403 and Union connection refusal; audit artifacts retained, production unchanged.
 - [x] Integrate five representative full-controller CI fixtures (M02). #12 merged; 149 Python tests OK with seven optional original-file checks skipped, PR and post-merge GitHub validation passed.
 - Record inconsistencies as GitHub Issues with the affected scheme, month, expected result, and evidence.
+- [x] Open Screener.in research from company names in Movement and Holdings (U01/U02). Released through [PR #19](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/19) on 2026-12-29; integrated CI, production build, all eight live views and nine served asset hashes passed. Native Command-click keeps Brave on the current page.
 - Publish methodology, coverage, and data freshness clearly in the website.
 
 ## P2 — Automate and scale
