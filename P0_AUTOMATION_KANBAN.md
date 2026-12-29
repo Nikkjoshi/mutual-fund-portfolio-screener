@@ -181,8 +181,8 @@ U01 Movement company links [READY TO INTEGRATE] ── U02 Scheme Holdings compa
 | D07 | P1 | Complete prominent market freshness/stale warning | `DONE` | `RELEASED` | None | [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13) merged as `6ac058a` after explicit approval. Integrated [validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52224603461) and production build `0063c3fe-c20a-40d6-ae01-78a718e8eb8e` passed. Live 8-view/390/320 px/midnight/invalid-date/missing-quote checks passed, zero browser errors; all eight asset hashes matched. Financial datasets unchanged. |
 | D08 | P0 | Resolve obsolete EOD PR #7 | `DONE` | `N/A` | None | [#7](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/7) closed as superseded on 2026-12-27; `mergedAt: null`, branch/history retained, open EOD queue empty. Future changed-candidate/required-CI proof stays under D06; do not fabricate a snapshot to test it. |
 | D09 | P0 | Publish validated EOD prices without a daily manual merge | `VERIFY` | `INTEGRATED CHECK` | Genuine changed-snapshot automatic merge/deployment and served-date proof | [Run 52271545959](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52271545959) passed scoped credential/merge preflight and 58 focused tests. Repository auto-merge is on. Actual EOD 2026-12-24 NO_CHANGES; no PR, merge or data changes. Manual no-op does not prove write/merge/deployment or scheduled operation. |
-| U01 | P1 | Open Screener.in research from portfolio movements | `IN PROGRESS` | `READY TO INTEGRATE` | None | Implemented on local branch `codex/screener-company-links`; link resolver, shared rendering, styles, focused Node tests and browser checks pass. Awaiting integration decision. See U01 implementation evidence below. |
-| U02 | P1 | Open Screener.in research from Scheme Holdings | `IN PROGRESS` | `READY TO INTEGRATE` | None; reuses verified U01 helper | Holdings uses the same resolver and link rendering; all four categories and both views checked in browser. Awaiting integration decision. See U02 implementation evidence below. |
+| U01 | P1 | Open Screener.in research from portfolio movements | `VERIFY` | `VERIFYING` | Required CI and production verification | User authorized production release on 2026-12-29. Updated branch preserves main's 2026-12-28 EOD snapshot. 175 Python tests OK (7 optional skips), 13 JS checks pass; release verification underway. |
+| U02 | P1 | Open Screener.in research from Scheme Holdings | `VERIFY` | `VERIFYING` | Required CI and production verification | Shares U01 resolver and rendering. User approved local behavior and production release; native Command-click keeps Brave on the originating page. |
 | M01 | P1 | Prove the first monthly GitHub refresh | `BLOCKED` | `VERIFYING` | Invesco HTTP 403; Union connection refused | [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494), November 2026: 11 required AMC downloads, report/raw artifact retained, completeness gate rejected Invesco/Union missing sources; `outputs: []`, no PR or production change. Actionable failure feedback is obtained; complete 30-scheme cloud path is not yet proved. |
 | M02 | P1 | Complete representative monthly end-to-end CI fixtures | `DONE` | `RELEASED` | None | [#12](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/12) merged as `9c3846c`; branch/PR CI and [integrated validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144972004) passed. Five full-controller fixtures cover all 30 schemes, 13 shared sources, XLSX/ZIP/BOI Index, pre-launch/zero/ISIN history, incremental no-op and source/hash/month failures. 149 Python tests: OK, seven optional raw-file checks skipped. |
 | M03 | P1 | Enable monthly discovery checks | `BLOCKED` | `NOT STARTED` | M01, required-source fixes, schedule decision; M02 done | No monthly cron exists. Add previous-month targeting and at-most-one monthly PR after complete 30-scheme validation. Incomplete attempts must preserve production and leave an actionable report. |
@@ -484,7 +484,7 @@ already proved; only D06's scheduled-operation acceptance remains open there.
     never guess from company names or map a special instrument to ordinary equity.
   - BSE-only companies, absent/unverified or historical-only tickers, rights,
     preference shares and other special instruments remain visible as plain text.
-  - Links use a subtle underline, visible keyboard focus and a tooltip stating
+  - Links use the approved small external-link arrow, visible keyboard focus and a tooltip stating
     that Screener.in opens in a new tab. Use `target="_blank"` with
     `rel="noopener noreferrer"` and escape names/attributes appropriately.
   - Opening a link preserves the original selected category, month, filters,
@@ -498,14 +498,14 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   `NSE bhavcopy` identities (`historical === false`) and excludes BSE-only,
   missing, security-master/rights, preference and historical identities.
   `makeRow` renders eligible names through the shared helper with
-  `target="_blank"` and `rel="noopener noreferrer"`; styles add underline,
+  `target="_blank"` and `rel="noopener noreferrer"`; styles add the approved small arrow,
   focus-visible outline and a 26px touch target at 390px. `node --test
   tests/test_research_links.cjs` passed 5 checks covering Bajaj Auto, `M&M`
   encoding, non-EQ NSE series, excluded identities and malformed metadata.
   All 175 Python tests passed (7 optional original-file skips). Browser check:
   all four categories and both views rendered only valid links (269/272,
   55/56, 112/112, 152/152 movement; 81/82, 59/61, 113/114, 92/94 holdings);
-  excluded names stayed plain text; excluded names stayed plain text; real mouse click and keyboard Enter kept
+  excluded names stayed plain text; real mouse click and keyboard Enter kept
   URL, month, search, order and scroll position intact; links use native
   `target="_blank"` with `rel="noopener noreferrer"`. Browser checks in
   Chromium confirmed plain clicks open a foreground tab; Chromium blocks web
@@ -704,3 +704,5 @@ artifact, or production verification that supports the change.
 | 2026-12-29 | U02 | — | `BLOCKED` | Scheme Holdings task recorded; depends only on U01 shared link behavior. |
 | 2026-12-29 | U01 | `READY` | `IN PROGRESS` | Shared resolver, link rendering, underline/focus/touch styles and focused checks implemented on local branch `codex/screener-company-links`. |
 | 2026-12-29 | U02 | `BLOCKED` | `IN PROGRESS` | Scheme Holdings reuses U01 helper; four-category/two-view browser checks pass. Both tasks ready to integrate pending decision. |
+| 2026-12-29 | U01 / U02 | `IN PROGRESS` | `VERIFY` | User approved production release; merged current main into the release branch to retain EOD 2026-12-28. 175 Python tests OK (7 optional skips) and 13 JS checks pass. CI/deployment proof pending. |
+| 2026-12-29 | U01 / U02 | `VERIFY` | `VERIFY` | Fresh headless Brave check passed all eight local category/view combinations; Bajaj Auto popup URL and original state preserved, 3px keyboard focus and 390px layout verified, no page errors. Required CI and production verification remain. |
