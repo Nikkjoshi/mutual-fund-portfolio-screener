@@ -109,7 +109,6 @@ All three workflows live under `.github/workflows/` and are active in
    raw-file upload/download checksum round-trip. This is durable archival,
    not required to keep the current static website working.
 
-
 Execution is now authorized by the user's request to work through the board.
 #7 was closed without merging and manual monthly/EOD verification was dispatched.
 The user explicitly approved merging the remaining release on 2026-12-28.
@@ -168,7 +167,7 @@ D01 ── M01 First monthly run [source-blocked] ── M03 Monthly schedule
 
 M01 + Supabase credentials ── S01 Raw-file archive
 
-U01 Movement company links [READY TO INTEGRATE] ── U02 Scheme Holdings company links [READY TO INTEGRATE]
+U01 Movement company links [DONE] ── U02 Scheme Holdings company links [DONE]
 ```
 
 ## Current status
