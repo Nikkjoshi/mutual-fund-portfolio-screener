@@ -72,10 +72,12 @@ All three workflows live under `.github/workflows/` and are active in
   Movement and Holdings use the same verified-identity Screener.in links across
   all four categories. Native Command-click keeps Brave on the originating page;
   excluded identities stay plain text. Acceptance and release evidence are below.
-- **Freshness UI:** #13 released on 2026-12-28; EOD date/age are prominent in
-  every category/view. >3 India-calendar-day warning, weekends/holidays counted.
-  Live desktop/mobile/date-boundary checks passed; all eight release asset
-  hashes matched and the financial datasets were unchanged.
+- **Market-date UI and scheme requests:** User-approved [PR #21](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/21)
+  released on 2026-12-29. The age widget and calendar-day warning are removed;
+  the EOD date remains in the Price tooltip and Methodology. Scheme requests
+  open prefilled Gmail compose in a new tab to `ailearnings610@gmail.com`.
+  All 24 live responsive checks and nine served asset hashes passed. The earlier
+  D07 prominent-panel presentation is historical; U03 records the replacement.
 - **Validation:** 144 local tests passed with original AMC fixtures; CI runs
   the synthetic/contract suite but skips seven original-file tests when
   `AMC_VALIDATION_ROOT` is absent. Normal November remerge reports `no_changes`
@@ -180,11 +182,12 @@ U01 Movement company links [DONE] ── U02 Scheme Holdings company links [DONE
 | D04 | P0 | Deliver the manual EOD workflow | `DONE` | `RELEASED` | None | [PR #3](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/3) merged as `3ad95464`; local tests, GitHub validation, post-merge push validation, and workflow activation passed. |
 | D05 | P0 | Prove one live EOD refresh | `DONE` | `RELEASED` | None | [Run 51561623711](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51561623711) validated official 2026-12-23 data; [PR #4](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/4) merged it, production deployment passed, and [run 51562517682](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51562517682) proved a duplicate is a clean no-op with no PR. |
 | D06 | P0 | Verify the enabled weekday EOD schedule | `VERIFY` | `RELEASED` | Three more scheduled executions and timing/CI review | Configured 9:45 PM IST, Monday-Friday. Two successful scheduled runs: [51668283390](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51668283390) produced #7; [51849312648](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/51849312648) reported actual snapshot `NO_CHANGES`. D08 is cleared. Manual expanded-universe [52144470376](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144470376) passed: actual 2026-12-24 snapshot `NO_CHANGES`, no PR. It does not count as a scheduled execution. |
-| D07 | P1 | Complete prominent market freshness/stale warning | `DONE` | `RELEASED` | None | [#13](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/13) merged as `6ac058a` after explicit approval. Integrated [validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52224603461) and production build `0063c3fe-c20a-40d6-ae01-78a718e8eb8e` passed. Live 8-view/390/320 px/midnight/invalid-date/missing-quote checks passed, zero browser errors; all eight asset hashes matched. Financial datasets unchanged. |
+| D07 | P1 | Complete prominent market freshness/stale warning | `DONE` | `RELEASED` | None | Historical #13 release verified on 2026-12-28. The prominent-panel choice was superseded by user-approved #21/U03 on 2026-12-29; the current UI retains the EOD date in the Price tooltip and Methodology. Original rationale/evidence remain below. |
 | D08 | P0 | Resolve obsolete EOD PR #7 | `DONE` | `N/A` | None | [#7](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/7) closed as superseded on 2026-12-27; `mergedAt: null`, branch/history retained, open EOD queue empty. Future changed-candidate/required-CI proof stays under D06; do not fabricate a snapshot to test it. |
 | D09 | P0 | Publish validated EOD prices without a daily manual merge | `VERIFY` | `INTEGRATED CHECK` | Genuine changed-snapshot automatic merge/deployment and served-date proof | [Run 52271545959](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52271545959) passed scoped credential/merge preflight and 58 focused tests. Repository auto-merge is on. Actual EOD 2026-12-24 NO_CHANGES; no PR, merge or data changes. Manual no-op does not prove write/merge/deployment or scheduled operation. |
 | U01 | P1 | Open Screener.in research from portfolio movements | `DONE` | `RELEASED` | None | [PR #19](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/19) merged as `2de663a`; integrated CI and Cloudflare production build passed. All eight live category/view checks, Bajaj Auto popup/state, keyboard focus, 390px layout and nine asset hashes verified. Financial datasets unchanged; EOD 2026-12-28 retained. |
 | U02 | P1 | Open Screener.in research from Scheme Holdings | `DONE` | `RELEASED` | None | Released with U01 through #19; shared resolver/rendering verified in all four live Holdings views. Excluded identities remain plain text; native background-opening behavior documented in README. |
+| U03 | P1 | Simplify market-date display and open Gmail scheme requests | `DONE` | `RELEASED` | None | [#21](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/21) merged as `a84c705`; integrated CI and Cloudflare production passed. All 24 live responsive checks, Gmail new-tab handoff and nine asset hashes verified; user confirmed authenticated compose locally. Financial data unchanged. |
 | M01 | P1 | Prove the first monthly GitHub refresh | `BLOCKED` | `VERIFYING` | Invesco HTTP 403; Union connection refused | [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494), November 2026: 11 required AMC downloads, report/raw artifact retained, completeness gate rejected Invesco/Union missing sources; `outputs: []`, no PR or production change. Actionable failure feedback is obtained; complete 30-scheme cloud path is not yet proved. |
 | M02 | P1 | Complete representative monthly end-to-end CI fixtures | `DONE` | `RELEASED` | None | [#12](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/12) merged as `9c3846c`; branch/PR CI and [integrated validation](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52144972004) passed. Five full-controller fixtures cover all 30 schemes, 13 shared sources, XLSX/ZIP/BOI Index, pre-launch/zero/ISIN history, incremental no-op and source/hash/month failures. 149 Python tests: OK, seven optional raw-file checks skipped. |
 | M03 | P1 | Enable monthly discovery checks | `BLOCKED` | `NOT STARTED` | M01, required-source fixes, schedule decision; M02 done | No monthly cron exists. Add previous-month targeting and at-most-one monthly PR after complete 30-scheme validation. Incomplete attempts must preserve production and leave an actionable report. |
@@ -346,6 +349,10 @@ already proved; only D06's scheduled-operation acceptance remains open there.
 
 ### D07 — Show market-data freshness clearly
 
+- **Original presentation: Superseded.** On 2026-12-29 the user approved U03/#21
+  to remove the age widget and calendar-day warning because they disrupted the
+  page flow. The exact EOD date remains in the Price tooltip and Methodology.
+  The original D07 policy, rationale and release evidence below are historical.
 - **Agreed policy:** Warn only when the EOD date is **more than three calendar
   days old**, measured using the current date in `Asia/Kolkata`. Weekends and
   market holidays count. Three days is not stale; four days is. Do not infer
@@ -564,6 +571,27 @@ already proved; only D06's scheduled-operation acceptance remains open there.
 - **Release evidence (2026-12-29):** Shipped with U01 in #19; shared release
   and live verification evidence are recorded under U01 above.
 
+### U03 — Simplify market-date display and open Gmail scheme requests
+
+- **Outcome:** The factsheet heading flows directly into the view tabs, and
+  Request another scheme opens Gmail compose in a new tab with recipient
+  `ailearnings610@gmail.com`, category subject and scheme/AMC/reason template.
+- **User approval:** Local UI and authenticated Gmail compose confirmed working;
+  production publication explicitly authorized on 2026-12-29.
+- **Verification:** [PR #21](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/pull/21)
+  merged as `a84c705a3ece80a83da65c7256394455292aeabf`. Required branch/PR checks
+  and preview passed. [Integrated CI](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52449789123)
+  and Cloudflare production build `4ade1103-7888-4096-b6b7-e78c73a72a10` passed.
+  Live Brave checks passed all four categories and both views at 1440/390/320px,
+  retained date notes/company links, no page overflow/errors, and the Gmail
+  HTTPS request parameters/new-tab handoff with original page state preserved.
+  The isolated browser reaches Google sign-in; authenticated compose was verified
+  by the user locally. All nine served asset hashes match the release. Financial
+  data is unchanged from pre-release main, retaining EOD 2026-12-28.
+- **Documentation:** README documents Gmail and date placement; the manifest
+  records the date-presentation rule. No new pipeline file or architecture decision.
+- **Blocked by:** None; released. D07's original prominent-panel choice is superseded.
+
 ### M01 — Prove the first monthly GitHub refresh
 
 - **Cloud evidence:** [Run 52143205494](https://github.com/Nikkjoshi/mutual-fund-portfolio-screener/actions/runs/52143205494)
@@ -669,9 +697,9 @@ already proved; only D06's scheduled-operation acceptance remains open there.
   this choice again unless a change is requested; verify observed timing in D06.
 - D08 closure and November M01 trial are complete actions under the user's
   board-execution authorization; do not ask for or repeat them.
-- D07 age policy is decided: >3 calendar days in India, including weekends and
-  holidays. Production approval and verified release are complete; do not ask
-  again or redo the UI.
+- U03 supersedes D07's prominent age widget: keep the EOD date in the Price
+  tooltip and Methodology without a calendar-day warning. Scheme requests use
+  Gmail compose with the approved recipient; local behavior and release approved.
 - Choose the later monthly check time and notification preference.
 - Review and merge generated pull requests until the automation is trusted.
 - Create or select a Supabase project only after M01 succeeds.
@@ -723,3 +751,4 @@ artifact, or production verification that supports the change.
 | 2026-12-29 | U01 / U02 | `IN PROGRESS` | `VERIFY` | User approved production release; merged current main into the release branch to retain EOD 2026-12-28. 175 Python tests OK (7 optional skips) and 13 JS checks pass. CI/deployment proof pending. |
 | 2026-12-29 | U01 / U02 | `VERIFY` | `VERIFY` | Fresh headless Brave check passed all eight local category/view combinations; Bajaj Auto popup URL and original state preserved, 3px keyboard focus and 390px layout verified, no page errors. Required CI and production verification remain. |
 | 2026-12-29 | U01 / U02 | `VERIFY` | `DONE` | User-approved #19 merged as 2de663a; integrated CI, Cloudflare production build, all eight live Brave views and nine asset hashes passed. Financial datasets unchanged; EOD 2026-12-28 retained. |
+| 2026-12-29 | U03 | — | `DONE` | User-approved #21 merged as a84c705; integrated CI, Cloudflare production, 24 live responsive checks, Gmail handoff and nine asset hashes passed. D07 prominent-panel choice superseded; financial data unchanged. |
