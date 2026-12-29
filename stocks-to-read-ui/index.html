@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Compare monthly mutual fund portfolio movements and review complete scheme holdings histories across Small Cap, Large Cap, Mid Cap, and Multi Cap categories." />
     <title>Mutual fund portfolio changes</title>
-    <link rel="stylesheet" href="portfolio_movement_screener.css?v=20261229-research-arrows" />
+    <link rel="stylesheet" href="portfolio_movement_screener.css?v=20261229-no-market-age" />
   </head>
   <body>
     <header class="app-header">
@@ -57,15 +57,6 @@
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </div>
         </div>
-      </section>
-
-      <section class="market-freshness" id="market-freshness" role="status" aria-label="Market price freshness" aria-live="polite" aria-atomic="true">
-        <div class="market-freshness-summary">
-          <strong>Market prices</strong>
-          <span>EOD <time id="market-freshness-date">—</time></span>
-          <span class="market-freshness-label" id="market-freshness-label">Checking EOD date…</span>
-        </div>
-        <p id="market-freshness-explanation">End-of-day snapshots, not live quotes.</p>
       </section>
 
       <div class="view-switcher" role="tablist" aria-label="Small Cap data views">
@@ -148,7 +139,6 @@
           <p><strong>Sources.</strong> Monthly AMC portfolio disclosures and official exchange EOD files. Market prices are end-of-day snapshots, not live quotes.</p>
           <p><strong>Limitations.</strong> Missing source months and unmatched market quotes remain unavailable; they are never converted to zero holdings.</p>
           <p id="market-data-note"></p>
-          <p><strong>Price freshness.</strong> A warning appears when the EOD date is more than three calendar days old, measured against the current date in India. Weekends and market holidays count. This is separate from monthly factsheet availability; a warning does not change holdings or hide unavailable quotes.</p>
           <p><strong>Category views.</strong> Small Cap, Large Cap, Mid Cap, and Multi Cap views use only schemes registered in the selected category. Categories or schemes without available disclosure history remain visibly unavailable and are never filled from another category.</p>
           <p class="public-disclaimer">For educational and research purposes only. This is not investment advice. Verify information against official AMC and exchange disclosures before making investment decisions.</p>
         </div>
@@ -158,6 +148,6 @@
     <script src="daily_eod_market_data.js?v=20261227-categories"></script>
     <script src="evaluate_market_freshness.js?v=20261227-freshness"></script>
     <script src="evaluate_research_link.js?v=20261229-research-arrows"></script>
-    <script src="portfolio_movement_screener.js?v=20261229-native-tab"></script>
+    <script src="portfolio_movement_screener.js?v=20261229-no-market-age"></script>
   </body>
 </html>

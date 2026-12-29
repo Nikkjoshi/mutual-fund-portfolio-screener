@@ -23,10 +23,9 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 
 The website loads monthly portfolio movements, scheme holdings history, and daily EOD market data, joined by ISIN.
 
-The market-price panel shows the EOD date separately from monthly factsheets.
-It warns when that date is more than three calendar days old in India; weekends
-and market holidays count. These are not live quotes. The warning never changes
-holdings, filters out stocks, or replaces unavailable prices with zero.
+The Price column's info tooltip and Methodology show the EOD date separately
+from monthly factsheets. These are not live quotes. The main screen has no
+market-price age widget or calendar-day warning.
 
 Eligible company names in Portfolio Changes and Holdings History open their
 Screener.in company page in a new tab. A small arrow marks linked names;
@@ -324,8 +323,8 @@ Code and monthly holdings changes keep their normal review path.
 The configured runs are 9:45 PM IST Monday-Friday (16:15 UTC), plus a daily
 7:30 AM IST catch-up (02:00 UTC). Saturday catches late Friday files. GitHub
 schedules are best effort; check/deploy completion is not guaranteed at an exact
-clock time. Manual dispatch remains available from `main` only. The existing
-freshness warning remains visible if an update is delayed.
+clock time. Manual dispatch remains available from `main` only. The EOD date remains
+available in the Price tooltip and Methodology if an update is delayed.
 
 Duplicate dates, holidays and unchanged snapshots create no PR. A changed
 candidate replaces earlier proposals only when their credential owner, managed

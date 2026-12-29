@@ -57,10 +57,6 @@ const coveragePreviousHeading = document.querySelector("#coverage-previous-headi
 const summaryStrip = document.querySelector("#summary-strip");
 const marketDataNote = document.querySelector("#market-data-note");
 const priceAsOf = document.querySelector("#price-as-of");
-const marketFreshness = document.querySelector("#market-freshness");
-const marketFreshnessDate = document.querySelector("#market-freshness-date");
-const marketFreshnessLabel = document.querySelector("#market-freshness-label");
-const marketFreshnessExplanation = document.querySelector("#market-freshness-explanation");
 const activeFilters = document.querySelector("#active-filters");
 const movementTab = document.querySelector("#movement-tab");
 const holdingsTab = document.querySelector("#holdings-tab");
@@ -88,7 +84,6 @@ let holdingsLoadError = null;
 let currentCategory = "small_cap";
 let currentView = "movement";
 let marketDataError = "";
-let renderedMarketFreshness = "";
 
 const quantityFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
@@ -1036,35 +1031,20 @@ function activateState({ category, view, updateUrl = false, push = false } = {})
   if (updateUrl) syncUrl({ push, category: currentCategory, view: currentView });
 }
 
-function renderMarketFreshness() {
-  const state = MarketFreshness.evaluate(marketData.asOf);
-  const signature = JSON.stringify(state);
-  if (signature === renderedMarketFreshness) return;
-  renderedMarketFreshness = signature;
-  marketFreshness.dataset.state = state.status;
-  marketFreshnessLabel.textContent = state.label;
-  marketFreshnessExplanation.textContent = state.explanation;
-  if (state.asOf) {
-    const marketDate = releaseFormatter.format(new Date(`${state.asOf}T00:00:00Z`));
-    marketFreshnessDate.textContent = marketDate;
-    marketFreshnessDate.dateTime = state.asOf;
+function renderMarketDataNotes() {
+  const { asOf } = MarketFreshness.evaluate(marketData.asOf);
+  if (asOf) {
+    const marketDate = releaseFormatter.format(new Date(`${asOf}T00:00:00Z`));
     priceAsOf.textContent = marketDate;
     marketDataNote.textContent = `Market data uses EOD prices as of ${marketDate}; market capitalisation is shown in INR crore.`;
   } else {
-    marketFreshnessDate.textContent = "—";
-    marketFreshnessDate.removeAttribute("datetime");
     priceAsOf.textContent = "unavailable";
     marketDataNote.textContent = "The daily market-data date is missing or invalid. Verify prices and market caps against official exchange data.";
   }
 }
 
 function initializeControls() {
-  renderMarketFreshness();
-  // Recheck across India midnight, including when a background tab is reopened.
-  window.setInterval(renderMarketFreshness, 60000);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) renderMarketFreshness();
-  });
+  renderMarketDataNotes();
   updateStatusFilterLabel();
 }
 
