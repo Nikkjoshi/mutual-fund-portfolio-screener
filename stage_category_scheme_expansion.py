@@ -460,6 +460,7 @@ def stage(
         site.mkdir(exist_ok=True)
         for name in (
             "index.html",
+            "evaluate_research_link.js",
             "portfolio_movement_screener.js",
             "portfolio_movement_screener.css",
             "daily_eod_market_data.js",

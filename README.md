@@ -28,6 +28,13 @@ It warns when that date is more than three calendar days old in India; weekends
 and market holidays count. These are not live quotes. The warning never changes
 holdings, filters out stocks, or replaces unavailable prices with zero.
 
+Eligible company names in Portfolio Changes and Holdings History open their
+Screener.in company page in a new tab. A small arrow marks linked names;
+BSE-only, missing or historical-only ticker identities remain plain text.
+To keep the mutual fund page active in Brave on Mac, hold Command while
+clicking a company name (Ctrl-click on Windows/Linux). An ordinary click may
+activate the new tab; the browser controls focus.
+
 ## Backend model
 
 The backend runs as batch Python jobs: original AMC files → normalized holdings

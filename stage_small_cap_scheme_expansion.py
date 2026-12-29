@@ -98,7 +98,7 @@ def stage(
         normalized.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         site = output / "site"
         site.mkdir(exist_ok=True)
-        for name in ("index.html", "portfolio_movement_screener.js", "portfolio_movement_screener.css", "daily_eod_market_data.js"):
+        for name in ("index.html", "evaluate_research_link.js", "portfolio_movement_screener.js", "portfolio_movement_screener.css", "daily_eod_market_data.js"):
             shutil.copy2(ROOT / "stocks-to-read-ui" / name, site / name)
         movement = load_generator("generate_portfolio_movement_data.py", "expansion_movement")
         history = load_generator("generate_scheme_holdings_data.py", "expansion_history")

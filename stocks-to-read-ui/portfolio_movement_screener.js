@@ -161,6 +161,12 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function companyNameHtml(name, isin) {
+  const url = typeof ResearchLink === "undefined" ? null : ResearchLink.resolve(isin, marketData);
+  if (!url) return escapeHtml(name);
+  return `<a class="company-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="Open on Screener.in (opens in a new tab; use Cmd/Ctrl-click or middle-click to keep this page active)">${escapeHtml(name)}<span class="company-link-arrow" aria-hidden="true">↗</span></a>`;
+}
+
 function stockInitialism(name) {
   const ignoredWords = new Set([
     "and", "of", "the", "india", "indian", "limited", "ltd", "company",
@@ -457,7 +463,7 @@ function makeRow(stock) {
   return `
     <tr data-isin="${escapeHtml(stock.isin)}">
       <td>
-        <div class="stock-name">${escapeHtml(stock.name)}</div>
+        <div class="stock-name">${companyNameHtml(stock.name, stock.isin)}</div>
         <div class="stock-meta">
           <span>${escapeHtml(stock.industry)}</span>
           <span aria-hidden="true">·</span><span class="ticker" title="${escapeHtml(tickerDescription(stock.isin))}">${escapeHtml(ticker || "—")}</span>
@@ -847,7 +853,7 @@ function renderHoldings() {
   holdingsBody.innerHTML = holdings.length
     ? holdings.map((holding) => `
       <tr data-isin="${escapeHtml(holding.isin)}">
-        <td><div class="stock-name">${escapeHtml(holding.name)}</div></td>
+        <td><div class="stock-name">${companyNameHtml(holding.name, holding.isin)}</div></td>
         <td><span class="ticker-value${tickerFor(holding.isin) ? "" : " unavailable"}" title="${escapeHtml(tickerDescription(holding.isin))}">${escapeHtml(tickerFor(holding.isin) || "—")}</span></td>
         <td>${escapeHtml(holding.industry)}</td>
         <td class="holding-trend-cell">${makeHoldingTrendBars(holding, scheme)}</td>
