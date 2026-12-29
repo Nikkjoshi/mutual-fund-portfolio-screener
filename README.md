@@ -34,6 +34,10 @@ To keep the mutual fund page active in Brave on Mac, hold Command while
 clicking a company name (Ctrl-click on Windows/Linux). An ordinary click may
 activate the new tab; the browser controls focus.
 
+“Request another scheme” opens Gmail compose in a new tab, addressed to
+`ailearnings610@gmail.com`, with the selected category in the subject and a
+scheme-request message template. Gmail may ask the user to sign in first.
+
 ## Backend model
 
 The backend runs as batch Python jobs: original AMC files → normalized holdings
