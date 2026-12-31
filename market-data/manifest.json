@@ -1,6 +1,6 @@
 {
-  "asOf": "2026-12-30",
-  "generatedAt": "2026-12-31T03:30:42+05:30",
+  "asOf": "2026-12-31",
+  "generatedAt": "2027-01-01T03:21:16+05:30",
   "coverage": {
     "requested": 608,
     "universeSha256": "e02ea32b53ff8125b3f243069bc426b7b81684f011a98cb98052a703ae7d8bbb",
@@ -55,28 +55,28 @@
   "sources": [
     {
       "key": "nseBhavcopy",
-      "url": "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261230_F_0000.csv.zip",
-      "path": "market-data/raw/2026-12-30/BhavCopy_NSE_CM_0_0_0_20261230_F_0000.csv.zip",
-      "bytes": 212449,
-      "sha256": "0adcccc68add79b111145b5982503b0f0d672568873f3ce58b5e17f52b03f52c"
+      "url": "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261231_F_0000.csv.zip",
+      "path": "market-data/raw/2026-12-31/BhavCopy_NSE_CM_0_0_0_20261231_F_0000.csv.zip",
+      "bytes": 209653,
+      "sha256": "e6aceb9b96b06898ed14283e6e714383c8afdef76abef76d6ccbc6e78bd66a25"
     },
     {
       "key": "bseBhavcopy",
-      "url": "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261230_F_0000.CSV",
-      "path": "market-data/raw/2026-12-30/BhavCopy_BSE_CM_0_0_0_20261230_F_0000.CSV",
-      "bytes": 870646,
-      "sha256": "317db546c4b94585cbeccdf0dcff89483931f386dafeedd4dd8ef168180c4332"
+      "url": "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261231_F_0000.CSV",
+      "path": "market-data/raw/2026-12-31/BhavCopy_BSE_CM_0_0_0_20261231_F_0000.CSV",
+      "bytes": 874747,
+      "sha256": "220e11e8f5eac21e7e132ac424bf19bfe1b3240ac07734898ba7fbf27802ee0e"
     },
     {
       "key": "securityMaster",
-      "url": "https://nsearchives.nseindia.com/content/cm/interop/NSE_CM_security_30122026.csv.gz",
-      "path": "market-data/raw/2026-12-30/NSE_CM_security_30122026.csv.gz",
-      "bytes": 1587299,
-      "sha256": "7c789e5f858e654b65382441a33b7fd3eb727093eea4201cf133683aeae04224"
+      "url": "https://nsearchives.nseindia.com/content/cm/interop/NSE_CM_security_31122026.csv.gz",
+      "path": "market-data/raw/2026-12-31/NSE_CM_security_31122026.csv.gz",
+      "bytes": 1594122,
+      "sha256": "145172d923afd63b3de2e536693d66b9d6c1343ac69e5c812d6f77f191af4895"
     }
   ],
   "newerDatesNotReady": [
-    "2026-12-31: HTTP 404 from https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261231_F_0000.csv.zip: <!DOCTYPE html>\r\n<html lang=\"en\">\r\n\r\n<head>\r\n    <meta charset=\"UTF-8\">\r\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n    <meta http-equiv=\"Content-Type\" content=\"text/h"
+    "2027-01-01: HTTP 404 from https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20270101_F_0000.csv.zip: <!DOCTYPE html>\r\n<html lang=\"en\">\r\n\r\n<head>\r\n    <meta charset=\"UTF-8\">\r\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n    <meta http-equiv=\"Content-Type\" content=\"text/h"
   ],
   "output": "stocks-to-read-ui/daily_eod_market_data.js"
 }
