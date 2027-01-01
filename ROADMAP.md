@@ -9,6 +9,8 @@
 
 ## P1 — Improve reliability
 
+- [x] Sort Portfolio Changes by market cap in either direction within category and filter selections, with unavailable values last and a mobile control (2027-01-01).
+
 - [x] Add a safe non-publishing monthly controller with a machine-readable report.
 - [x] Separate normalized holdings from the optional Excel review artifact.
 - [x] Add a coded completeness gate so an incomplete month cannot be published.

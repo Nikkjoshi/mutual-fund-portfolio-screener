@@ -23,6 +23,11 @@ Start with [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml) for a short map of eve
 
 The website loads monthly portfolio movements, scheme holdings history, and daily EOD market data, joined by ISIN.
 
+Click the Market cap (₹ cr) heading to sort highest to lowest; click again to
+reverse. Sorting stays active when changing categories, months, or filters.
+Unavailable market caps stay last. On phones, use the Market cap button above
+the stock cards.
+
 The Price column's info tooltip and Methodology show the EOD date separately
 from monthly factsheets. These are not live quotes. The main screen has no
 market-price age widget or calendar-day warning.

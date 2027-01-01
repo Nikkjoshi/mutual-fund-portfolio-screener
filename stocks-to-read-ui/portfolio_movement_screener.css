@@ -303,6 +303,11 @@ tbody tr:hover { background: #fafbfa; }
 .status-column { width: 10%; }
 .price-column { width: 10%; }
 .market-cap-column { width: 12%; }
+.market-cap-sort { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: inherit; }
+.market-cap-sort:hover { color: var(--accent); }
+.market-cap-sort:focus-visible { outline: 3px solid rgba(36, 92, 136, .28); outline-offset: 3px; border-radius: 2px; }
+.market-cap-sort [data-sort-indicator] { display: inline-block; min-width: 1em; }
+.mobile-market-cap-sort { display: none; }
 .scheme-column { width: 24%; }
 .numeric-column, .change-cell, .market-value-cell, .holding-quantity { text-align: right; }
 .stock-name { margin-bottom: 2px; color: var(--ink); font-weight: 720; line-height: 1.25; }
@@ -423,6 +428,7 @@ tbody tr:hover { background: #fafbfa; }
   .movement-table-scroll { overflow: visible; }
   .movement-table { min-width: 0; table-layout: auto; }
   .movement-table thead { display: none; }
+  .mobile-market-cap-sort { display: inline-block; min-height: 40px; color: var(--accent); font-size: .78rem; font-weight: 700; }
   .movement-table tbody { display: block; }
   .movement-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 7px; border-bottom: 1px solid var(--line-strong); padding: 12px 10px; }
   .movement-table td { display: block; height: auto; border: 0; padding: 0; }

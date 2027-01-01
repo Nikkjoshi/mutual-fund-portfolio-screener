@@ -45,6 +45,8 @@ const statusFilterPopover = document.querySelector("#status-filter-popover");
 const statusFilterReset = document.querySelector("#status-filter-reset");
 const statusCheckboxes = [...document.querySelectorAll("#status-filter-popover input[type='checkbox']")];
 const marketCapFilter = document.querySelector("#market-cap-filter");
+const marketCapSortButtons = [...document.querySelectorAll("[data-market-cap-sort]")];
+const marketCapHeading = document.querySelector(".market-cap-column");
 const schemeFilter = document.querySelector("#scheme-filter");
 const stockSearch = document.querySelector("#stock-search");
 const stocksBody = document.querySelector("#stocks-body");
@@ -84,6 +86,7 @@ let holdingsLoadError = null;
 let currentCategory = "small_cap";
 let currentView = "movement";
 let marketDataError = "";
+let marketCapSortDirection = null;
 
 const quantityFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
@@ -590,6 +593,17 @@ function renderRows() {
   const payload = activePayload();
   if (!payload) return;
   const stocks = filteredStocks();
+  if (marketCapSortDirection) {
+    stocks.sort((left, right) => {
+      const leftCap = marketData.securities?.[left.isin]?.marketCapCr;
+      const rightCap = marketData.securities?.[right.isin]?.marketCapCr;
+      const leftAvailable = Number.isFinite(leftCap);
+      const rightAvailable = Number.isFinite(rightCap);
+      if (leftAvailable !== rightAvailable) return leftAvailable ? -1 : 1;
+      if (!leftAvailable) return 0;
+      return marketCapSortDirection === "ascending" ? leftCap - rightCap : rightCap - leftCap;
+    });
+  }
   renderSummary(stocks);
   renderActiveFilters();
 
@@ -1103,6 +1117,17 @@ document.addEventListener("keydown", (event) => {
     statusFilterButton.focus();
   }
 });
+marketCapSortButtons.forEach((button) => button.addEventListener("click", () => {
+  marketCapSortDirection = marketCapSortDirection === "descending" ? "ascending" : "descending";
+  marketCapHeading.setAttribute("aria-sort", marketCapSortDirection);
+  const nextOrder = marketCapSortDirection === "descending" ? "lowest to highest" : "highest to lowest";
+  marketCapSortButtons.forEach((control) => {
+    control.setAttribute("aria-label", `Sort market cap from ${nextOrder}`);
+    control.title = `Market cap: ${marketCapSortDirection === "descending" ? "highest to lowest" : "lowest to highest"}. Click to reverse.`;
+    control.querySelector("[data-sort-indicator]").textContent = marketCapSortDirection === "descending" ? "↓" : "↑";
+  });
+  renderRows();
+}));
 marketCapFilter.addEventListener("change", renderRows);
 schemeFilter.addEventListener("change", renderRows);
 stockSearch.addEventListener("input", renderRows);

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Compare monthly mutual fund portfolio movements and review complete scheme holdings histories across Small Cap, Large Cap, Mid Cap, and Multi Cap categories." />
     <title>Mutual fund portfolio changes</title>
-    <link rel="stylesheet" href="portfolio_movement_screener.css?v=20261229-no-market-age" />
+    <link rel="stylesheet" href="portfolio_movement_screener.css?v=20270101-market-cap-sort" />
   </head>
   <body>
     <header class="app-header">
@@ -108,12 +108,13 @@
         <div class="active-filters" id="active-filters" aria-live="polite" hidden></div>
         <div class="result-summary">
           <p class="summary-strip" id="summary-strip" aria-label="Movement summary" aria-live="polite"></p>
+          <button class="market-cap-sort mobile-market-cap-sort" type="button" data-market-cap-sort aria-label="Sort market cap from highest to lowest">Market cap <span data-sort-indicator aria-hidden="true">↕</span></button>
           <a class="request-scheme-button" id="request-scheme" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=ailearnings610%40gmail.com&amp;su=Request%20another%20Small%20Cap%20scheme&amp;body=Scheme%20name%3A%0AAMC%3A%0AWhy%20this%20scheme%20would%20be%20useful%3A" target="_blank" rel="noopener noreferrer" title="Open a prefilled request in Gmail (new tab)">Request another scheme</a>
         </div>
         <div class="table-scroll movement-table-scroll" tabindex="0" aria-label="Portfolio changes table, horizontally scrollable on smaller screens">
           <table class="movement-table">
             <caption>Stocks with quantity changes across the selected adjacent factsheet months</caption>
-            <thead><tr><th scope="col">Stock</th><th class="trend-column" scope="col" title="Monthly net quantity change, oldest to newest">3-month change</th><th class="change-column numeric-column" scope="col">Quantity change</th><th class="status-column" scope="col">Net status</th><th class="price-column numeric-column" scope="col"><span class="price-heading"><span>Price</span><span class="info-tooltip"><button class="info-tooltip-trigger" type="button" aria-label="About price data" aria-describedby="price-info-tooltip">i</button><span class="info-tooltip-content" id="price-info-tooltip" role="tooltip">End-of-day price as of <span id="price-as-of"></span>.</span></span></span></th><th class="market-cap-column numeric-column" scope="col">Market cap (₹ cr)</th><th class="scheme-column" scope="col">Scheme activity</th></tr></thead>
+            <thead><tr><th scope="col">Stock</th><th class="trend-column" scope="col" title="Monthly net quantity change, oldest to newest">3-month change</th><th class="change-column numeric-column" scope="col">Quantity change</th><th class="status-column" scope="col">Net status</th><th class="price-column numeric-column" scope="col"><span class="price-heading"><span>Price</span><span class="info-tooltip"><button class="info-tooltip-trigger" type="button" aria-label="About price data" aria-describedby="price-info-tooltip">i</button><span class="info-tooltip-content" id="price-info-tooltip" role="tooltip">End-of-day price as of <span id="price-as-of"></span>.</span></span></span></th><th class="market-cap-column numeric-column" scope="col" aria-sort="none"><button class="market-cap-sort" type="button" data-market-cap-sort aria-label="Sort market cap from highest to lowest">Market cap (₹ cr) <span data-sort-indicator aria-hidden="true">↕</span></button></th><th class="scheme-column" scope="col">Scheme activity</th></tr></thead>
             <tbody id="stocks-body"></tbody>
           </table>
         </div>
@@ -148,6 +149,6 @@
     <script src="daily_eod_market_data.js?v=20261227-categories"></script>
     <script src="evaluate_market_freshness.js?v=20261227-freshness"></script>
     <script src="evaluate_research_link.js?v=20261229-research-arrows"></script>
-    <script src="portfolio_movement_screener.js?v=20261229-gmail-compose"></script>
+    <script src="portfolio_movement_screener.js?v=20270101-market-cap-sort"></script>
   </body>
 </html>
